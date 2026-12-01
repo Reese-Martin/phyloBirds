@@ -9,15 +9,16 @@ import type { ArtworkImage } from './artwork-image-loader';
 import { createArtworkCache } from './sticker-delivery';
 import { ArtworkResolver } from './artwork-resolution';
 import { drawTreeScene, treeGrowthBranches, treeGrowthPoints, type TreeGrowthReveal, type HitBox, type RendererOrder, type OrderWedge, type RadialPortrait } from './renderer';
-import { themeColors, FONT, DISPLAY_FONT } from './visual-theme';
+import { themeColors, type ColorPalette } from './visual-theme';
 import { useResolvedTheme } from '../theme';
-import { colorRadialAngles, compactRadialAngles, radialPortraitSizes, radialStickerLayout, radialViewportFit } from './radial-sticker-placement';
+import { colorRadialAngles, compactRadialAngles, radialPortraitSizes, radialStickerBounds, radialStickerLayout, radialViewportFit } from './radial-sticker-placement';
 import type { StickerGeometryData, StickerSizeMode } from '../embedding/sticker-types';
 import type { StickerColorsFile } from './color-order';
 import { branchScale, type BranchScale } from './scale-legend';
 import { appendRoundedBranch, buildBranchGrowthPlan, traceBranchGrowth, branchTipProgress } from './branch-growth';
 import { createGrowthMotion, updateGrowthMotion, sampleGrowthMotion } from './growth-motion';
 import type { SharedArtworkPool, ArtworkClient } from './shared-artwork';
+import type { ImageExportScene } from '../export/tree-png';
 
 export type ArtworkStatus = ArtworkMetrics;
 export type { TreeGrowthReveal } from './renderer';
@@ -35,7 +36,7 @@ export interface TreeCanvasHandle {
   zoomOut(): void;
   focusSpecies(code: string): void;
   focusClade(codes: string[]): void;
-  exportPng(options?: { title?: string; subtitle?: string }): Promise<void>;
+  beginImageExport(): ImageExportScene | Promise<ImageExportScene>;
 }
 
 export interface TreeCanvasProps {
@@ -67,7 +68,6 @@ export interface TreeCanvasProps {
   onViewChange?: (info: ViewInfo) => void;
   onSelectGroup?: (rank: 'order' | 'family' | 'genus', name: string) => void;
   onArtworkStatus?: (status: ArtworkMetrics) => void;
-  credits?: string;
   className?: string;
 }
 
@@ -87,30 +87,8 @@ function makePath(tree: TreeData, layout: ReturnType<typeof buildLayout>, subset
   return path;
 }
 
-function wrapText(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, width: number, lineHeight: number) {
-  let line = '';
-  for (const word of value.split(/\s+/)) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && ctx.measureText(next).width > width) { ctx.fillText(line, x, y); y += lineHeight; line = word; }
-    else line = next;
-  }
-  if (line) ctx.fillText(line, x, y);
-  return y + lineHeight;
-}
-
-function wrappedLineCount(ctx: CanvasRenderingContext2D, value: string, width: number) {
-  let count = 1;
-  let line = '';
-  for (const word of value.split(/\s+/)) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && ctx.measureText(next).width > width) { count++; line = word; }
-    else line = next;
-  }
-  return count;
-}
-
 export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function TreeCanvas({
-  tree, taxa, observedCodes, visibleCodes, growth, artworkPool, backgroundTone='paper', interactive=true, showAllBranches:requestedShowAllBranches = false, backgroundCodes, layoutMode = 'true-distance', sizeMode = 'even', showTree:requestedShowTree = true, portraitOrder='phylogeny',stickerColors,stickerGeometry, focusedOrder, selectedCode:requestedSelectedCode, onSelect, focusCodes, onViewChange, onSelectGroup, onArtworkStatus, credits, className,
+  tree, taxa, observedCodes, visibleCodes, growth, artworkPool, backgroundTone='paper', interactive=true, showAllBranches:requestedShowAllBranches = false, backgroundCodes, layoutMode = 'true-distance', sizeMode = 'even', showTree:requestedShowTree = true, portraitOrder='phylogeny',stickerColors,stickerGeometry, focusedOrder, selectedCode:requestedSelectedCode, onSelect, focusCodes, onViewChange, onSelectGroup, onArtworkStatus, className,
 }, forwardedRef) {
   const displayedCodes = visibleCodes || observedCodes;
   const showAllBranches=requestedShowAllBranches&&!growth;
@@ -118,7 +96,6 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
   const showTree=requestedShowTree&&portraitOrder==='phylogeny';
   const theme=useResolvedTheme(),palette=themeColors(theme);
   const colors=backgroundTone==='surface'?{...palette,paper:palette.surface}:palette;
-  const colorsRef=useRef(colors);colorsRef.current=colors;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size>({ width: 800, height: 700 });
@@ -130,7 +107,13 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
   const baseScaleRef = useRef(250);
   const frameRef = useRef(0);
   const drawRef = useRef<() => void>(() => {});
-  const sceneRef = useRef<(ctx: CanvasRenderingContext2D, viewSize: Size, transform: ZoomTransform) => number>(() => 0);
+  const sceneRef = useRef<(
+    ctx: CanvasRenderingContext2D, viewSize: Size, transform: Pick<ZoomTransform, 'x' | 'y' | 'k'>,
+    png?: {
+      cache: ArtworkClient; portraits: RadialPortrait[]; resolver: ArtworkResolver;
+      colors: Readonly<ColorPalette>; transparent: boolean; portraitsOnly: boolean;
+    },
+  ) => number>(() => 0);
   const imageCacheRef = useRef<ArtworkClient | null>(null);
   const artworkResolverRef = useRef(new ArtworkResolver());
   const hitBoxesRef = useRef<HitBox[]>([]);
@@ -317,19 +300,23 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     return () => { imageCacheRef.current?.dispose(); imageCacheRef.current = null; };
   }, [requestDraw,artworkPool]);
 
-  sceneRef.current = (ctx, viewSize, transform) => {
-    const growthProgress=sampleGrowthMotion(growthMotionRef.current,performance.now());
+  sceneRef.current = (ctx, viewSize, transform, png) => {
+    const growthProgress = png ? 1 : sampleGrowthMotion(growthMotionRef.current, performance.now());
     const branchProgress=Math.min(1,growthProgress/.8);
     let newGrowthPath=growthPaths?.fresh;
     if(growthBranchPlan&&branchProgress<1){newGrowthPath=new Path2D();traceBranchGrowth(newGrowthPath,growthBranchPlan,branchProgress);}
     const result = drawTreeScene(ctx, {
-      ...viewSize, transform, baseScale: baseScaleRef.current, layout, points:scenePoints,
+      ...viewSize, transform, baseScale: png ? transform.k : baseScaleRef.current, layout, points:scenePoints,
       clades: sceneClades, orders: sceneOrders, observedCodes, selectedCode,
-      backgroundPath:growthState?null:backgroundPath, observedPath:growthPaths?.prior||observedPath, selectedPath, cache: getArtworkCache(),
-      focusedOrder, hoveredOrder: hoveredOrderRef.current,
-      radialPortraits,hoveredCode:hoveredCodeRef.current,showTree,speciesCount:sceneSpeciesCount,centerRadius,colors,artworkResolver:artworkResolverRef.current,pixelRatio:Math.min(2,window.devicePixelRatio||1),
+      backgroundPath:growthState?null:backgroundPath, observedPath:growthPaths?.prior||observedPath, selectedPath, cache: png?.cache ?? getArtworkCache(),
+      focusedOrder, hoveredOrder: png ? null : hoveredOrderRef.current,
+      radialPortraits: png?.portraits ?? radialPortraits, hoveredCode: png ? null : hoveredCodeRef.current,
+      showTree: showTree && !png?.portraitsOnly, speciesCount: sceneSpeciesCount, centerRadius,
+      colors: png?.colors ?? colors, transparentBackground: png?.transparent, showCenterCount: !png,
+      artworkResolver: png?.resolver ?? artworkResolverRef.current, pixelRatio: png ? 1 : Math.min(2, window.devicePixelRatio || 1),
       growth:growthState&&growthPaths&&growthBranchPlan&&newGrowthPath?{revealedCodes:growthState.codes,newCodes:growthState.newCodes,newTipIds:growthState.newTipIds,progress:growthProgress,newPath:newGrowthPath,branchPlan:growthBranchPlan}:undefined,
     });
+    if (png) return result.visibleCount;
     if(growthState&&growth?.progress===undefined&&growthProgress<1)requestDraw();
     hitBoxesRef.current = result.hitBoxes;
     orderWedgesRef.current = result.wedges;
@@ -524,86 +511,37 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     zoomOut() { if (canvasRef.current && zoomRef.current) select(canvasRef.current).call(zoomRef.current.scaleBy, 1 / 1.65); },
     focusSpecies,
     focusClade,
-    async exportPng(options = {}) {
-      // Resolve visible local artwork before capturing this exact transform.
-      drawRef.current();
-      await getArtworkCache().settleVisible(8000);
-      drawRef.current();
-      await getArtworkCache().settleVisible(8000);
-      await Promise.all([document.fonts.load(`600 18px ${DISPLAY_FONT}`),document.fonts.load(`11px ${FONT}`)]);
-      const colors=colorsRef.current;
-      const viewSize = sizeRef.current;
-      const exportCanvas = document.createElement('canvas');
-      const measuringContext = exportCanvas.getContext('2d');
-      if (!measuringContext) throw new Error('This browser could not create an export canvas.');
-      const caption=portraitOrder==='color'?'Illustration-color order; bird positions are decorative.':!showTree?'Phylogenetic order retained; bird positions are decorative.':layoutMode==='compact'?'Compact branches are not to scale; bird positions are decorative.':'Estimated divergence distances; bird positions are decorative.';
-      const attribution=credits||'Tree: McTavish et al., Aves 1.7 · AI artwork: huashu-bird-sticker, resized by Everybird · CC BY 4.0.';
-      const textWidth = Math.max(50, viewSize.width - 48);
-      const legend: Array<{ label: string; color: string }> = showTree ? [{ label: 'Recorded ancestry', color: colors.observed }] : [];
-      if (showTree&&showAllBranches) legend.push({ label: 'Other birds', color: colors.line });
-      if(showTree&&growthState&&growthState.newNodeIds.size>Number(growthState.newNodeIds.has(tree.root)))legend.push({label:'New additions',color:colors.accent});
-      if (showTree&&visibility.selectedTipIds.size) legend.push({ label: 'Selected species', color: colors.accent });
-      measuringContext.font = `10px ${FONT}`;
-      let legendRows = 1;
-      let measuredLegendX = 24;
-      for (const item of legend) {
-        const entryWidth = 40 + measuringContext.measureText(item.label).width;
-        if (measuredLegendX > 24 && measuredLegendX + entryWidth > viewSize.width - 24) { legendRows++; measuredLegendX = 24; }
-        measuredLegendX += entryWidth;
-      }
-      const legendExtraHeight = (legendRows - 1) * 18;
-      measuringContext.font = `11px ${FONT}`;
-      const subtitleHeight = options.subtitle ? wrappedLineCount(measuringContext, options.subtitle, textWidth) * 15 : 0;
-      const captionHeight = wrappedLineCount(measuringContext, caption, textWidth) * 14;
-      measuringContext.font = `9px ${FONT}`;
-      const creditHeight = wrappedLineCount(measuringContext, attribution, textWidth) * 13;
-      const scaleLegendHeight = showTree ? 54 : 0;
-      const footerHeight = scaleLegendHeight + Math.max(170, 100 + subtitleHeight + captionHeight + creditHeight + legendExtraHeight);
-      const ratio = Math.min(2, 4096 / Math.max(viewSize.width, viewSize.height + footerHeight));
-      exportCanvas.width = Math.ceil(viewSize.width * ratio);
-      exportCanvas.height = Math.ceil((viewSize.height + footerHeight) * ratio);
-      const ctx = exportCanvas.getContext('2d');
-      if (!ctx) throw new Error('This browser could not create an export canvas.');
-      ctx.scale(ratio, ratio);
-      sceneRef.current(ctx, viewSize, transformRef.current);
-      ctx.fillStyle = colors.surface; ctx.fillRect(0, viewSize.height, viewSize.width, footerHeight);
-      if (showTree) {
-        ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = colors.label; ctx.font = `10px ${FONT}`;
-        const right = viewSize.width - 24;
-        ctx.fillText(layoutMode === 'compact' ? 'Aves · Compact · branch lengths not to scale' : `Aves · True distance · ≈${Math.round(layout.maxDistance)} Ma at root`, right, viewSize.height + 15, textWidth);
-        if (layoutMode === 'true-distance') {
-          const scale = branchScale(transformRef.current.k, layout.maxDistance, viewSize.width), left = right - scale.width, y = viewSize.height + 44;
-          ctx.fillText(`≈${scale.age} million years · branch radial distance`, right, viewSize.height + 30, textWidth);
-          ctx.strokeStyle = colors.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.moveTo(left,y-3);ctx.lineTo(left,y+3);ctx.moveTo(right,y-3);ctx.lineTo(right,y+3);ctx.stroke();
+    beginImageExport() {
+      const captured = sceneRef.current;
+      const visiblePortraits = growthState ? radialPortraits.filter(portrait => growthState.codes.has(portrait.code)) : radialPortraits;
+      const treeBounds = growthState ? radialStickerBounds(visiblePortraits) : radialLayout.bounds;
+      const cache = createArtworkCache(() => {});
+      const resolver = new ArtworkResolver();
+      let birdsOnly: { portraits: RadialPortrait[]; bounds: typeof treeBounds } | undefined;
+      function getPortraitArrangement() {
+        if (!birdsOnly) {
+          const angles = compactRadialAngles(visiblePortraits.map(portrait => ({
+            ...portrait, weight: (portrait.width * portrait.height) ** 0.625,
+          })));
+          const placement = radialStickerLayout(visiblePortraits.map(portrait => ({ ...portrait, angle: angles.get(portrait.id)! })), { exclusionRadius: 0.36 });
+          const byId = new Map(visiblePortraits.map(portrait => [portrait.id, portrait]));
+          birdsOnly = { bounds: placement.bounds, portraits: placement.points.map(point => ({ ...byId.get(point.id)!, ...point })) };
         }
+        return birdsOnly;
       }
-      ctx.textAlign = 'left';
-      ctx.font = `10px ${FONT}`; ctx.textBaseline = 'middle'; ctx.fillStyle = colors.label;
-      let legendX = 24;
-      let legendY = viewSize.height + scaleLegendHeight + 20;
-      for (const item of legend) {
-        const entryWidth = 40 + ctx.measureText(item.label).width;
-        if (legendX > 24 && legendX + entryWidth > viewSize.width - 24) { legendX = 24; legendY += 18; }
-        ctx.strokeStyle = item.color; ctx.lineWidth = 1.5; ctx.beginPath();
-        ctx.moveTo(legendX, legendY); ctx.lineTo(legendX + 15, legendY);
-        ctx.stroke();
-        ctx.fillText(item.label, legendX + 21, legendY);
-        legendX += entryWidth;
-      }
-      ctx.fillStyle = colors.ink; ctx.font = `600 18px ${DISPLAY_FONT}`; ctx.textBaseline = 'top';
-      ctx.fillText(options.title || 'phyloBirds · My collection', 24, viewSize.height + scaleLegendHeight + 42 + legendExtraHeight, viewSize.width - 48);
-      ctx.font = `11px ${FONT}`; ctx.fillStyle = colors.label;
-      let textY = viewSize.height + scaleLegendHeight + 71 + legendExtraHeight;
-      if (options.subtitle) textY = wrapText(ctx, options.subtitle, 24, textY, viewSize.width - 48, 15);
-      textY = wrapText(ctx, caption, 24, textY + 2, viewSize.width - 48, 14);
-      ctx.font = `9px ${FONT}`;
-      wrapText(ctx, attribution, 24, textY + 5, viewSize.width - 48, 13);
-      const blob = await new Promise<Blob>((resolve, reject) => exportCanvas.toBlob((result) => result ? resolve(result) : reject(new Error('PNG export failed.')), 'image/png'));
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a'); link.href = url; link.download = 'phylobirds.png'; link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+      return {
+        speciesCount: sceneSpeciesCount,
+        supportsPortraitsOnly: showTree,
+        bounds: portraitsOnly => showTree && portraitsOnly ? getPortraitArrangement().bounds : treeBounds,
+        paint(ctx, plan, settings, colors) {
+          const portraits = showTree && settings.portraitsOnly ? getPortraitArrangement().portraits : visiblePortraits;
+          captured(ctx, plan.viewport, plan.transform, { cache, resolver, portraits, colors, transparent: settings.transparent, portraitsOnly: settings.portraitsOnly });
+        },
+        settleArtwork: () => cache.settleVisible(8000),
+        dispose: () => cache.dispose(),
+      };
     },
-  }), [reset, focusSpecies, focusClade, tree.version, credits, displayedCodes, showAllBranches, backgroundCodes, selectedCode, visibility, layoutMode, focusedOrder, getArtworkCache,showTree,sizeMode,sceneSpeciesCount,portraitOrder,growth?.date]);
+  }), [reset, focusSpecies, focusClade, radialPortraits, radialLayout.bounds, growthState, sceneSpeciesCount, showTree]);
 
   return <div ref={wrapperRef} className={className || 'tree-canvas-wrap'} style={{ width: '100%', height: '100%', minHeight: 0, position: 'relative', overflow: 'hidden' }}>
     <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block', touchAction: interactive?'none':'auto', cursor: interactive?'grab':'default' }}

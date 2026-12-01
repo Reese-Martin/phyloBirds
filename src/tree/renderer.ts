@@ -66,6 +66,8 @@ interface SceneOptions {
   artworkResolver?: ArtworkResolver;
   pixelRatio?: number;
   colors?: Readonly<ColorPalette>;
+  transparentBackground?: boolean;
+  showCenterCount?: boolean;
   growth?: { revealedCodes: ReadonlySet<string>; newCodes: ReadonlySet<string>; newTipIds: ReadonlySet<number>; progress: number; newPath: Path2D; branchPlan: BranchGrowthPlan };
 }
 
@@ -137,7 +139,8 @@ export function drawTreeScene(ctx: CanvasRenderingContext2D, options: SceneOptio
   const portraitBoxes=radialPlans.map(({x,y,width,height})=>({x,y,width,height}));
   const countRadius=options.centerRadius??.36,centerHalf=k*countRadius*.7;
   const centerCountBox={x:tx-centerHalf,y:ty-centerHalf,width:centerHalf*2,height:centerHalf*2};
-  if(!showTree)occupied.push(centerCountBox);
+  const showCenterCount = !showTree && options.showCenterCount !== false;
+  if (showCenterCount) occupied.push(centerCountBox);
   const activePlans = radialPlans.filter(p => p.point.code === selectedCode || p.point.code === options.hoveredCode);
   const requests: ArtworkRequest[] = (growth?allPlans:radialPlans).flatMap(plan => {
     const shown=!growth||growth.revealedCodes.has(plan.point.code);
@@ -146,7 +149,8 @@ export function drawTreeScene(ctx: CanvasRenderingContext2D, options: SceneOptio
   });
   cache.setWanted(requests);
   const ringStep = ageRingStep(layout.maxDistance);
-  ctx.save(); ctx.fillStyle = colors.paper; ctx.fillRect(0, 0, width, height);
+  ctx.save();
+  if (!options.transparentBackground) { ctx.fillStyle = colors.paper; ctx.fillRect(0, 0, width, height); }
   ctx.beginPath(); ctx.rect(0, 0, width, height); ctx.clip();
   if (showTree) {
     ctx.save(); ctx.translate(tx, ty); ctx.scale(k, k);
@@ -185,7 +189,8 @@ export function drawTreeScene(ctx: CanvasRenderingContext2D, options: SceneOptio
       const labelWidth = ctx.measureText(label).width;
       const box=placeAnnotation({width,height,anchor:{x:x-1,y:y-1,width:2,height:2},boxWidth:labelWidth+12,boxHeight:30,occupied,exclusionCircle:{x:tx,y:ty,radius:k*1.12}});
       if(!box)continue;
-      occupied.push(box); ctx.fillStyle = colors.paper; ctx.fillRect(box.x, box.y, box.width, box.height);
+      occupied.push(box);
+      if (!options.transparentBackground) { ctx.fillStyle = colors.paper; ctx.fillRect(box.x, box.y, box.width, box.height); }
       cladeLabelCount++;
       annotationBoxes.push(box);
       ctx.fillStyle = colors.label; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label,box.x+box.width/2,box.y+9);
@@ -214,7 +219,7 @@ export function drawTreeScene(ctx: CanvasRenderingContext2D, options: SceneOptio
       const labelBox={x:x-bw/2,y:y-bh/2,width:bw,height:bh};
       if(overlaps(labelBox))continue;occupied.push(labelBox);annotationBoxes.push(labelBox);
       ctx.save(); ctx.translate(x, y); ctx.rotate(angle + Math.PI / 2); if (Math.sin(angle) > 0) ctx.rotate(Math.PI);
-      ctx.fillStyle = colors.paper; ctx.globalAlpha = .94; ctx.fillRect(-textWidth / 2 - 5, -8, textWidth + 10, 16); ctx.globalAlpha = 1;
+      if (!options.transparentBackground) { ctx.fillStyle = colors.paper; ctx.globalAlpha = .94; ctx.fillRect(-textWidth / 2 - 5, -8, textWidth + 10, 16); ctx.globalAlpha = 1; }
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = hover ? colors.accent : colors.label; ctx.fillText(order.name, 0, 0); ctx.restore();
     }
     // A source-tip leader appears only for the active portrait.
@@ -244,10 +249,11 @@ export function drawTreeScene(ctx: CanvasRenderingContext2D, options: SceneOptio
     const name=plan.point.taxon.commonName,tw=Math.min(width-24,ctx.measureText(name).width+16);
     const box=placeAnnotation({width,height,anchor:plan,boxWidth:tw,boxHeight:25,occupied,exclusionCircle:showTree?{x:tx,y:ty,radius:k*1.12}:undefined});
     if(!box)continue;occupied.push(box);annotationBoxes.push(box);
-    ctx.fillStyle=colors.paper;ctx.fillRect(box.x,box.y,box.width,box.height);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=selected?colors.accent:colors.ink;ctx.fillText(name,box.x+box.width/2,box.y+box.height/2,box.width-12);
+    if (!options.transparentBackground) { ctx.fillStyle = colors.paper; ctx.fillRect(box.x, box.y, box.width, box.height); }
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=selected?colors.accent:colors.ink;ctx.fillText(name,box.x+box.width/2,box.y+box.height/2,box.width-12);
     hitBoxes.push({...box,code:plan.point.code});
   }
-  if (!showTree && inside({ x: tx, y: ty })) {
+  if (showCenterCount && inside({ x: tx, y: ty })) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = colors.ink;
     ctx.font = `500 ${Math.min(36,k*countRadius*.85)}px ${FONT}`;ctx.fillText(options.speciesCount.toLocaleString(),tx,ty-k*countRadius*.24,centerCountBox.width);
     ctx.font = `${Math.min(11,k*countRadius*.45)}px ${FONT}`;ctx.fillStyle=colors.label;ctx.fillText('species',tx,ty+k*countRadius*.45,centerCountBox.width);
