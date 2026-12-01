@@ -12,8 +12,8 @@ This checklist records the phyloBirds GitHub Pages deployment and the remaining 
 | Launch address | `https://reese-martin.github.io/phyloBirds/` |
 | GitHub Pages | Enabled via GitHub Actions |
 | Live website | [phyloBirds](https://reese-martin.github.io/phyloBirds/) |
-| Deployed commit | [`e3d0566`](https://github.com/Reese-Martin/phyloBirds/commit/e3d0566eb6c2cda0591af36ca3ac091196e713c4) |
-| Verified deployment | [Actions run 46723437525](https://github.com/Reese-Martin/phyloBirds/actions/runs/46723437525) |
+| Deployed commit | [`199dee6`](https://github.com/Reese-Martin/phyloBirds/commit/199dee61352eac9228f5e9695586285ec883c248) |
+| Verified deployment | [Actions run 46748944765](https://github.com/Reese-Martin/phyloBirds/actions/runs/46748944765) |
 
 Mark an item complete only after its result has been verified. Record deployment URLs, workflow runs, and remaining issues in the progress log below.
 
@@ -117,6 +117,7 @@ Acceptance: a new visitor can open the demo, import their own supported data, ex
 | 2026-11-23 | Deployment tracking checklist added. | Hosting remains pending. |
 | 2026-12-01 | Selected `/phyloBirds/` as the launch path and verified the local builds. | 372 tests passed. The project owner confirmed the [taxonomy redistribution review](README-DATA.md#artwork-demo-and-attribution). The repository rename and local remote update were verified against `main` at `fbe173c8`. The Pages workflow is implemented. |
 | 2026-12-01 | Published and verified the first GitHub Pages release. | [Live site](https://reese-martin.github.io/phyloBirds/) · [`e3d0566`](https://github.com/Reese-Martin/phyloBirds/commit/e3d0566eb6c2cda0591af36ca3ac091196e713c4) · [Successful Actions run](https://github.com/Reese-Martin/phyloBirds/actions/runs/46723437525). The bundled sample imported 56 records with zero exclusions or unresolved records. |
+| 2026-12-01 | Published and verified the full-width tree and configurable PNG export. | [`199dee6`](https://github.com/Reese-Martin/phyloBirds/commit/199dee61352eac9228f5e9695586285ec883c248) · [Successful Actions run](https://github.com/Reese-Martin/phyloBirds/actions/runs/46748944765). All 376 tests passed. The live Tree, Bird map, and growth-frame dialogs worked, and a 1,920 × 1,080 download preserved transparency. |
 
 ## References
 
