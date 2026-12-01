@@ -171,9 +171,19 @@ function packRadialOrder(sorted:readonly RadialStickerInput[],exclusionRadius:nu
     maxAngleError=Math.max(maxAngleError,Math.abs(Math.atan2(Math.sin(Math.atan2(current.y,current.x)-p.angle),Math.cos(Math.atan2(current.y,current.x)-p.angle))));
     grid.add(current,placed.length);placed.push(current);
   }
-  let minX=-exclusionRadius,minY=-exclusionRadius,maxX=exclusionRadius,maxY=exclusionRadius;
-  for(const p of placed){const b=box(p);minX=Math.min(minX,b.left);minY=Math.min(minY,b.top);maxX=Math.max(maxX,b.right);maxY=Math.max(maxY,b.bottom);}
-  return {points:placed,bounds:{minX,minY,maxX,maxY,width:maxX-minX,height:maxY-minY},maxRadius,maxAngleError,overlapCount:0};
+  return {points:placed,bounds:radialStickerBounds(placed,exclusionRadius),maxRadius,maxAngleError,overlapCount:0};
+}
+
+export function radialStickerBounds(points: readonly RadialStickerPlacement[], exclusionRadius = 1.14): RadialStickerBounds {
+  let minX = -exclusionRadius, minY = -exclusionRadius, maxX = exclusionRadius, maxY = exclusionRadius;
+  for (const point of points) {
+    const bounds = box(point);
+    minX = Math.min(minX, bounds.left);
+    minY = Math.min(minY, bounds.top);
+    maxX = Math.max(maxX, bounds.right);
+    maxY = Math.max(maxY, bounds.bottom);
+  }
+  return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
 }
 
 /**

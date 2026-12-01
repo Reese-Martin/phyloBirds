@@ -3,6 +3,7 @@ import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import type { Taxon } from '../types';
 import type { TreeCanvasHandle, ViewInfo } from '../tree/TreeCanvas';
+import type { ImageExportPlan, ImageExportSettings } from '../export/tree-png';
 import type { StickerGeometryData, StickerMask } from '../embedding/sticker-types';
 import type { EmbeddingResult } from '../embedding/types';
 import type { StickerCollisionMasksFile } from '../embedding/collision-masks';
@@ -12,8 +13,7 @@ import { ArtworkCache, ArtworkVariantBatch, type ArtworkMetrics } from '../tree/
 import type { ArtworkImage } from '../tree/artwork-image-loader';
 import { createArtworkCache } from '../tree/sticker-delivery';
 import { ArtworkResolver, artworkRequests, readyArtwork, grayscaleArtwork } from '../tree/artwork-resolution';
-import { themeColors, FONT, DISPLAY_FONT } from '../tree/visual-theme';
-import { exportCredits } from '../sources';
+import { themeColors, FONT, type ColorPalette } from '../tree/visual-theme';
 import { useResolvedTheme } from '../theme';
 import type { CenterReserve } from '../embedding/sticker-packing';
 import { mapCountReserve, projectCountReserve } from './map-count-layout';
@@ -42,7 +42,6 @@ export interface ClusterCanvasProps {
   focusCodes?: string[] | null;
   onViewChange?: (info: ViewInfo) => void;
   onArtworkStatus?: (status: ArtworkMetrics) => void;
-  credits?: string;
   className?: string;
 }
 interface Size { width: number; height: number }
@@ -71,42 +70,22 @@ function alphaHit(hit: HitBox, x: number, y: number): boolean {
   const index = Math.min(h - 1, Math.floor((y - hit.y) / hit.height * h)) * w + Math.min(w - 1, Math.floor((x - hit.x) / hit.width * w));
   return Boolean(hit.point.bits[index >> 3] & (1 << (7 - (index & 7))));
 }
-function wrappedLines(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
-  const lines:string[]=[];
-  let line='';
-  for(const word of text.trim().split(/\s+/).filter(Boolean)){
-    if(line&&ctx.measureText(`${line} ${word}`).width>width){lines.push(line);line='';}
-    if(ctx.measureText(word).width<=width){line=line?`${line} ${word}`:word;continue;}
-    // Source URLs can be longer than a phone-width line; retain every character.
-    let piece='';
-    for(const character of word){
-      if(piece&&ctx.measureText(piece+character).width>width){lines.push(piece);piece='';}
-      piece+=character;
-    }
-    line=piece;
-  }
-  if(line)lines.push(line);
-  return lines;
-}
-function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, lineHeight: number): number {
-  const lines=wrappedLines(ctx,text,width);
-  for(const line of lines){ctx.fillText(line,x,y);y+=lineHeight;}
-  return y;
-}
-
 /** Portrait spacing is a display layer. It never overwrites the fitted coordinates. */
 export const ClusterCanvas = forwardRef<TreeCanvasHandle, ClusterCanvasProps>(function ClusterCanvas({
-  points, embeddingMetadata, taxa, stickerGeometry, collisionMasks, sizeMode = 'even', placementMode = 'full', movementLimit = 0.25, portraitScale = 1, unplacedTaxa = EMPTY_TAXA, visibleCodes, highlightedCodes, highlightedLabel, selectedCode, onSelect, focusCodes, onViewChange, onArtworkStatus, credits, className,
+  points, embeddingMetadata, taxa, stickerGeometry, collisionMasks, sizeMode = 'even', placementMode = 'full', movementLimit = 0.25, portraitScale = 1, unplacedTaxa = EMPTY_TAXA, visibleCodes, highlightedCodes, highlightedLabel, selectedCode, onSelect, focusCodes, onViewChange, onArtworkStatus, className,
 }, forwardedRef) {
   const theme=useResolvedTheme(),colors=themeColors(theme);
-  const colorsRef=useRef(colors);colorsRef.current=colors;
   const canvasRef = useRef<HTMLCanvasElement>(null), wrapperRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size>({ width: 800, height: 700 });
   const sizeRef = useRef(size); sizeRef.current = size;
   const transformRef = useRef<ZoomTransform>(zoomIdentity);
   const zoomRef = useRef<ZoomBehavior<HTMLCanvasElement, unknown> | null>(null), baseScaleRef = useRef(1);
   const frameRef = useRef(0), drawRef = useRef<() => void>(() => {});
-  const sceneRef = useRef<(ctx: CanvasRenderingContext2D, viewSize: Size, transform: ZoomTransform,flushVariants?:boolean) => number>(() => 0);
+  const sceneRef = useRef<(
+    ctx: CanvasRenderingContext2D, viewSize: Size, transform: Pick<ZoomTransform, 'x' | 'y' | 'k'>,
+    png?: { cache: ArtworkCache<ArtworkImage>; resolver: ArtworkResolver; colors: Readonly<ColorPalette>; transparent: boolean },
+  ) => number>(() => 0);
+  const imageSnapshot = useRef<{ bounds: Bounds; count: number; render: typeof sceneRef.current } | null>(null);
   const artworkResolverRef = useRef(new ArtworkResolver());
   const cacheRef = useRef<ArtworkCache<ArtworkImage> | null>(null), hitBoxesRef = useRef<HitBox[]>([]);
   const hoveredCodeRef = useRef<string | null>(null), focusLabelRef = useRef<string | null>(null);
@@ -182,36 +161,42 @@ export const ClusterCanvas = forwardRef<TreeCanvasHandle, ClusterCanvasProps>(fu
   const requestDraw = useCallback(() => { if (!frameRef.current) frameRef.current = requestAnimationFrame(() => { frameRef.current = 0; drawRef.current(); }); }, []);
   const getCache = useCallback(() => { if (!cacheRef.current) cacheRef.current = createArtworkCache(requestDraw); return cacheRef.current; }, [requestDraw]);
 
-  sceneRef.current = (ctx, viewSize, transform,flushVariants=false) => {
-    const { width, height } = viewSize, cache = getCache();
+  sceneRef.current = (ctx, viewSize, transform, png) => {
+    const { width, height } = viewSize;
+    const cache = png?.cache ?? getCache();
+    const resolver = png?.resolver ?? artworkResolverRef.current;
+    const hoveredCode = png ? null : hoveredCodeRef.current;
+    const palette = png?.colors ?? colors;
     const isHighlighted = (point: DisplayPoint) => highlightActive && highlightedCodes!.has(point.code);
-    const priority = (point: DisplayPoint) => point.code === selectedCode ? 3 : point.code === hoveredCodeRef.current ? 2 : isHighlighted(point) ? 1 : 0;
-    const plans = displayed.map(point => { const imageWidth = point.width * transform.k, imageHeight = point.height * transform.k; return { point, width: imageWidth, height: imageHeight, x: point.x * transform.k + transform.x - imageWidth / 2, y: point.y * transform.k + transform.y - imageHeight / 2, artwork: artworkResolverRef.current.select(point.taxon, Math.max(imageWidth, imageHeight), Math.min(2, window.devicePixelRatio || 1)) }; }).filter(p => p.x + p.width >= 0 && p.y + p.height >= HUD_HEIGHT && p.x <= width && p.y <= height)
+    const priority = (point: DisplayPoint) => point.code === selectedCode ? 3 : point.code === hoveredCode ? 2 : isHighlighted(point) ? 1 : 0;
+    const plans = displayed.map(point => { const imageWidth = point.width * transform.k, imageHeight = point.height * transform.k; return { point, width: imageWidth, height: imageHeight, x: point.x * transform.k + transform.x - imageWidth / 2, y: point.y * transform.k + transform.y - imageHeight / 2, artwork: resolver.select(point.taxon, Math.max(imageWidth, imageHeight), png ? 1 : Math.min(2, window.devicePixelRatio || 1)) }; }).filter(p => p.x + p.width >= 0 && p.y + p.height >= HUD_HEIGHT && p.x <= width && p.y <= height)
       .sort((a, b) => priority(a.point) - priority(b.point) || b.width * b.height - a.width * a.height || a.point.code.localeCompare(b.point.code));
     // During a pending pack, keep the previous ready set instead of evicting it.
-    if (packed || !prepared.valid.length && !prepared.gaps.length) cache.setWanted(plans.flatMap(p => artworkRequests(cache, p.artwork, p.point.code === selectedCode ? 1000 : p.point.code === hoveredCodeRef.current ? 900 : 300, highlightActive && !isHighlighted(p.point) ? ['gray'] : [])));
-    ctx.save(); ctx.fillStyle = colors.paper; ctx.fillRect(0, 0, width, height); ctx.beginPath(); ctx.rect(0, HUD_HEIGHT, width, Math.max(0, height - HUD_HEIGHT)); ctx.clip();
+    if (packed || !prepared.valid.length && !prepared.gaps.length) cache.setWanted(plans.flatMap(p => artworkRequests(cache, p.artwork, p.point.code === selectedCode ? 1000 : p.point.code === hoveredCode ? 900 : 300, highlightActive && !isHighlighted(p.point) ? ['gray'] : [])));
+    ctx.save();
+    if (!png?.transparent) { ctx.fillStyle = palette.paper; ctx.fillRect(0, 0, width, height); }
+    ctx.beginPath(); ctx.rect(0, HUD_HEIGHT, width, Math.max(0, height - HUD_HEIGHT)); ctx.clip();
     if (displayed.some(p => p.unplaced) && layout.trayTop !== null) {
       const y = layout.trayTop * transform.k + transform.y, x = layout.bounds.minX * transform.k + transform.x, right = layout.bounds.maxX * transform.k + transform.x;
-      ctx.strokeStyle = colors.ring; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(right, y); ctx.stroke(); ctx.font = `10px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const label = 'Without a source placement · shown separately', labelWidth = ctx.measureText(label).width; ctx.fillStyle = colors.paper; ctx.fillRect(width / 2 - labelWidth / 2 - 7, y - 10, labelWidth + 14, 20); ctx.fillStyle = colors.label; ctx.fillText(label, width / 2, y);
+      ctx.strokeStyle = palette.ring; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(right, y); ctx.stroke(); ctx.font = `10px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const label = 'Without a source placement · shown separately', labelWidth = ctx.measureText(label).width; if (!png?.transparent) { ctx.fillStyle = palette.paper; ctx.fillRect(width / 2 - labelWidth / 2 - 7, y - 10, labelWidth + 14, 20); } ctx.fillStyle = palette.label; ctx.fillText(label, width / 2, y);
     }
     const tileRects = plans.map(p => ({ x: p.x, y: p.y, width: p.width, height: p.height }));
     const countReserve=layout.centerReserve;
     const countBox=countReserve?projectCountReserve(countReserve,transform):undefined;
     const annotations: AnnotationRect[] = countBox?[countBox]:[];
     const leaderObstacles=[...tileRects,...annotations];
-    for (const plan of plans.filter(p => p.point.code === selectedCode || p.point.code === hoveredCodeRef.current)) {
+    for (const plan of plans.filter(p => p.point.code === selectedCode || p.point.code === hoveredCode)) {
       const { point } = plan;
       if (point.anchorX === undefined || point.anchorY === undefined) continue;
       const ax = point.anchorX * transform.k + transform.x, ay = point.anchorY * transform.k + transform.y;
       const cx = point.x * transform.k + transform.x, cy = point.y * transform.k + transform.y;
       if (Math.hypot(ax - cx, ay - cy) < 2) continue;
-      ctx.strokeStyle = colors.accent; ctx.lineWidth = 0.8; ctx.setLineDash([3, 3]); ctx.beginPath(); for (const segment of leaderSegments({ x: ax, y: ay }, { x: cx, y: cy }, leaderObstacles)) { ctx.moveTo(segment.start.x, segment.start.y); ctx.lineTo(segment.end.x, segment.end.y); } ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = palette.accent; ctx.lineWidth = 0.8; ctx.setLineDash([3, 3]); ctx.beginPath(); for (const segment of leaderSegments({ x: ax, y: ay }, { x: cx, y: cy }, leaderObstacles)) { ctx.moveTo(segment.start.x, segment.start.y); ctx.lineTo(segment.end.x, segment.end.y); } ctx.stroke(); ctx.setLineDash([]);
       if (!leaderObstacles.some(rect => ax >= rect.x - 3 && ax <= rect.x + rect.width + 3 && ay >= rect.y - 3 && ay <= rect.y + rect.height + 3)) { ctx.beginPath(); ctx.arc(ax, ay, 2, 0, Math.PI * 2); ctx.stroke(); }
     }
     let drawableSpecies = 0, graySpecies = 0;
-    const grayBatch=new ArtworkVariantBatch(cache,flushVariants?Infinity:4);
+    const grayBatch=new ArtworkVariantBatch(cache,png?Infinity:4);
     for (const plan of plans) {
       const { point, x, y } = plan, entry = readyArtwork(cache, plan.artwork);
       const neutral = highlightActive && !isHighlighted(point);
@@ -222,37 +207,39 @@ export const ClusterCanvas = forwardRef<TreeCanvasHandle, ClusterCanvasProps>(fu
         const image=gray||entry.value;
         ctx.drawImage(image,x,y,plan.width,plan.height);drawableSpecies++;if(gray)graySpecies++;
       }
-      else { const cx = x + plan.width / 2, cy = y + plan.height / 2, radius = Math.max(1, Math.min(8, plan.width * 0.22, plan.height * 0.22)); ctx.strokeStyle = colors.line; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(cx, cy, radius * 0.6, radius, 0.6, 0, Math.PI * 2); if (plan.artwork.key && ['loading', 'queued'].includes(cache.peek(plan.artwork.key)?.state || '')) ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]); }
+      else { const cx = x + plan.width / 2, cy = y + plan.height / 2, radius = Math.max(1, Math.min(8, plan.width * 0.22, plan.height * 0.22)); ctx.strokeStyle = palette.line; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(cx, cy, radius * 0.6, radius, 0.6, 0, Math.PI * 2); if (plan.artwork.key && ['loading', 'queued'].includes(cache.peek(plan.artwork.key)?.state || '')) ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]); }
       ctx.restore();
     }
-    if(grayBatch.pendingCount)requestDraw();
-    if(canvasRef.current){canvasRef.current.dataset.artworkGrayPending=String(grayBatch.pendingCount);canvasRef.current.dataset.artworkGrayCreateMs=grayBatch.elapsedMs.toFixed(2);canvasRef.current.dataset.artworkGrayCreated=String(grayBatch.createdCount);canvasRef.current.dataset.artworkGrayFailed=String(grayBatch.failedCount);}
-    for (const plan of plans.filter(p => p.point.code === selectedCode || p.point.code === hoveredCodeRef.current)) {
+    if (!png && grayBatch.pendingCount) requestDraw();
+    if(!png && canvasRef.current){canvasRef.current.dataset.artworkGrayPending=String(grayBatch.pendingCount);canvasRef.current.dataset.artworkGrayCreateMs=grayBatch.elapsedMs.toFixed(2);canvasRef.current.dataset.artworkGrayCreated=String(grayBatch.createdCount);canvasRef.current.dataset.artworkGrayFailed=String(grayBatch.failedCount);}
+    for (const plan of plans.filter(p => p.point.code === selectedCode || p.point.code === hoveredCode)) {
       const selected = plan.point.code === selectedCode, source = plan.point.sourceGroup, shared = source ? displayed.filter(p => !p.unplaced && p.sourceGroup === source).length : 1;
       const secondary = plan.point.unplaced ? 'No phylogenetic source placement' : shared > 1 ? `${shared} species share the source concept` : ''; ctx.font = `${selected ? '600 ' : ''}12px ${FONT}`;
       const labelWidth = Math.min(width - 24, Math.max(ctx.measureText(plan.point.taxon.commonName).width, secondary ? ctx.measureText(secondary).width : 0) + 18), labelHeight = secondary ? 42 : 24;
       const label = placeAnnotation({ width, height, anchor: plan, boxWidth: labelWidth, boxHeight: labelHeight, occupied: [{ x: 0, y: 0, width, height: HUD_HEIGHT }, ...tileRects, ...annotations] });
       if (!label) continue;
       annotations.push(label); const labelX = label.x, labelY = label.y;
-      ctx.fillStyle = colors.paper; ctx.fillRect(labelX, labelY, labelWidth, labelHeight); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = selected ? colors.accent : colors.ink; ctx.fillText(plan.point.taxon.commonName, labelX + labelWidth / 2, labelY + 12, labelWidth - 12);
-      if (secondary) { ctx.font = `10px ${FONT}`; ctx.fillStyle = colors.label; ctx.fillText(secondary, labelX + labelWidth / 2, labelY + 30, labelWidth - 12); }
+      if (!png?.transparent) { ctx.fillStyle = palette.paper; ctx.fillRect(labelX, labelY, labelWidth, labelHeight); } ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = selected ? palette.accent : palette.ink; ctx.fillText(plan.point.taxon.commonName, labelX + labelWidth / 2, labelY + 12, labelWidth - 12);
+      if (secondary) { ctx.font = `10px ${FONT}`; ctx.fillStyle = palette.label; ctx.fillText(secondary, labelX + labelWidth / 2, labelY + 30, labelWidth - 12); }
     }
     let countFont=0;
-    if (countBox) {
+    if (countBox && !png) {
       const cx=countBox.x+countBox.width/2,cy=countBox.y+countBox.height/2;
       countFont=Math.min(32,countBox.height*.48);
-      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=colors.ink;ctx.font=`600 ${countFont}px ${FONT}`;
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=palette.ink;ctx.font=`600 ${countFont}px ${FONT}`;
       ctx.fillText(displayed.length.toLocaleString(),cx,cy-Math.min(countBox.height*.16,12),countBox.width*.86);
-      ctx.fillStyle=colors.label;ctx.font=`${Math.min(11,countBox.height*.18)}px ${FONT}`;
+      ctx.fillStyle=palette.label;ctx.font=`${Math.min(11,countBox.height*.18)}px ${FONT}`;
       ctx.fillText('species',cx,cy+Math.min(countBox.height*.19,16),countBox.width*.86);
-      if(highlightActive){ctx.fillStyle=colors.accent;ctx.font=`${Math.min(9,countBox.height*.14)}px ${FONT}`;ctx.fillText(`${highlightedCount.toLocaleString()} highlighted`,cx,cy+Math.min(countBox.height*.39,31),countBox.width*.9);}
-    } else if (packed && !displayed.length) {ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`13px ${FONT}`;ctx.fillStyle=colors.label;ctx.fillText('No birds in this selection.',width/2,height/2);}
+      if(highlightActive){ctx.fillStyle=palette.accent;ctx.font=`${Math.min(9,countBox.height*.14)}px ${FONT}`;ctx.fillText(`${highlightedCount.toLocaleString()} highlighted`,cx,cy+Math.min(countBox.height*.39,31),countBox.width*.9);}
+    } else if (packed && !displayed.length) {ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`13px ${FONT}`;ctx.fillStyle=palette.label;ctx.fillText('No birds in this selection.',width/2,height/2);}
     ctx.restore();
+    if (png) return plans.length;
     hitBoxesRef.current = plans.map(p => ({ point: p.point, x: p.x, y: p.y, width: p.width, height: p.height }));
     if (canvasRef.current) { canvasRef.current.dataset.speciesStickers = String(plans.length); canvasRef.current.dataset.visiblePoints = String(plans.filter(p => !p.point.unplaced).length); canvasRef.current.dataset.visibleUnplaced = String(plans.filter(p => p.point.unplaced).length); canvasRef.current.dataset.hoveredSpecies = hoveredCodeRef.current || ''; canvasRef.current.dataset.annotationBoxes = JSON.stringify(annotations); canvasRef.current.dataset.hudHeight = String(HUD_HEIGHT); canvasRef.current.dataset.artworkDrawableSpecies = String(drawableSpecies); canvasRef.current.dataset.artworkGraySpecies = String(graySpecies); canvasRef.current.dataset.groupHighlightBoxes = '0'; }
     if(canvasRef.current){canvasRef.current.dataset.centerCount=String(displayed.length);canvasRef.current.dataset.centerCountBox=JSON.stringify(countBox||null);canvasRef.current.dataset.centerCountFontPx=String(countFont);canvasRef.current.dataset.centerReserve=JSON.stringify(countReserve||null);}
     return plans.length;
   };
+  imageSnapshot.current = packed ? { bounds: layout.bounds, count: displayed.length, render: sceneRef.current } : null;
   drawRef.current = () => {
     const canvas = canvasRef.current, ctx = canvas?.getContext('2d'); if (!canvas || !ctx) return; const ratio = Math.min(2, window.devicePixelRatio || 1), current = sizeRef.current;
     if (canvas.width !== Math.round(current.width * ratio) || canvas.height !== Math.round(current.height * ratio)) { canvas.width = Math.round(current.width * ratio); canvas.height = Math.round(current.height * ratio); }
@@ -296,32 +283,28 @@ export const ClusterCanvas = forwardRef<TreeCanvasHandle, ClusterCanvasProps>(fu
     reset, focusSpecies, focusClade,
     zoomIn() { if (canvasRef.current && zoomRef.current) select(canvasRef.current).call(zoomRef.current.scaleBy, 1.65); },
     zoomOut() { if (canvasRef.current && zoomRef.current) select(canvasRef.current).call(zoomRef.current.scaleBy, 1 / 1.65); },
-    async exportPng(options = {}) {
-      if (!packed) { await packingPromiseRef.current; await new Promise<void>(resolve => requestAnimationFrame(() => resolve())); }
-      drawRef.current(); await getCache().settleVisible(8000); drawRef.current(); await getCache().settleVisible(8000); const current = sizeRef.current,exportColors=colorsRef.current;
-      const caption = 'Bird map · Approximate evolutionary neighborhoods. Portraits spaced to fit.';
-      const sourceCredits = `${credits || exportCredits} ${isMds?'Map: metric MDS from UMAP.':'Map: UMAP.'} UMAP: McInnes, Healy and Melville · umap-js by PAIR (MIT) · github.com/PAIR-code/umap-js.`;
-      const title=options.title||'phyloBirds · Bird map',textWidth=Math.max(80,current.width-48);
-      const output=document.createElement('canvas'),ctx=output.getContext('2d');
-      if(!ctx)throw new Error('This browser could not create an export canvas.');
-      ctx.font=`600 18px ${DISPLAY_FONT}`;const titleHeight=wrappedLines(ctx,title,textWidth).length*24;
-      ctx.font=`11px ${FONT}`;const subtitleHeight=options.subtitle?wrappedLines(ctx,options.subtitle,textWidth).length*15+8:0;
-      const captionHeight=wrappedLines(ctx,caption,textWidth).length*14;
-      ctx.font=`9px ${FONT}`;const creditHeight=wrappedLines(ctx,sourceCredits,textWidth).length*13;
-      const footerHeight=24+titleHeight+subtitleHeight+8+captionHeight+10+creditHeight+24;
-      const ratio=Math.min(2,4096/Math.max(current.width,current.height+footerHeight));
-      output.width=Math.ceil(current.width*ratio);output.height=Math.ceil((current.height+footerHeight)*ratio);
-      ctx.scale(ratio,ratio);sceneRef.current(ctx,current,transformRef.current,true);
-      ctx.fillStyle=exportColors.surface;ctx.fillRect(0,current.height,current.width,footerHeight);
-      ctx.textAlign='left';ctx.textBaseline='top';ctx.fillStyle=exportColors.ink;ctx.font=`600 18px ${DISPLAY_FONT}`;
-      let y=wrapText(ctx,title,24,current.height+24,textWidth,24);
-      ctx.font=`11px ${FONT}`;ctx.fillStyle=exportColors.label;
-      if(options.subtitle)y=wrapText(ctx,options.subtitle,24,y+8,textWidth,15);
-      y=wrapText(ctx,caption,24,y+8,textWidth,14);
-      ctx.font=`9px ${FONT}`;wrapText(ctx,sourceCredits,24,y+10,textWidth,13);
-      const blob = await new Promise<Blob>((resolve, reject) => output.toBlob(value => value ? resolve(value) : reject(new Error('PNG export failed.')), 'image/png')); const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = `phylobirds-bird-neighborhoods-${isMds ? 'mds' : 'umap'}.png`; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    async beginImageExport() {
+      if (!imageSnapshot.current) {
+        await packingPromiseRef.current;
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      }
+      const captured = imageSnapshot.current;
+      if (!captured) throw new Error('The Bird map is still preparing. Try again in a moment.');
+      const cache = createArtworkCache(() => {});
+      const resolver = new ArtworkResolver();
+      return {
+        speciesCount: captured.count,
+        supportsPortraitsOnly: false,
+        bounds: () => captured.bounds,
+        paint(ctx: CanvasRenderingContext2D, plan: ImageExportPlan, settings: ImageExportSettings, colors: Readonly<ColorPalette>) {
+          captured.render(ctx, plan.viewport, plan.transform, { cache, resolver, colors, transparent: settings.transparent });
+        },
+        settleArtwork: () => cache.settleVisible(8000),
+        dispose: () => cache.dispose(),
+      };
     },
-  }), [reset, focusSpecies, focusClade, getCache, setTransform, credits, sizeMode, packed, placementLabel, placementNote, portraitScale, algorithmLabel, isMds, highlightDescription]);
+  }), [reset, focusSpecies, focusClade]);
+
   const hitCode = (x: number, y: number) => { if (y < HUD_HEIGHT) return null; for (let index = hitBoxesRef.current.length - 1; index >= 0; index--) if (alphaHit(hitBoxesRef.current[index], x, y)) return hitBoxesRef.current[index].point.code; return null; };
   return <div ref={wrapperRef} className={`cluster-canvas-wrap ${className || ''}`}>
     <canvas ref={canvasRef} tabIndex={0} role="img" aria-label={`${algorithmLabel} bird neighborhoods. ${placementLabel}. ${highlightDescription} ${displayed.filter(p => !p.unplaced).length.toLocaleString()} mapped birds and ${displayed.filter(p => p.unplaced).length} without source placement. Taxonomy selection greys other birds without drawing boxes; every bird and position is retained. ${placementMode==='full'?'The central count includes every species and occupies protected empty space.':'Every portrait is drawn; overlaps may obscure birds.'} ${placementNote} Everybird ${sizeMode === 'true' ? 'true size' : 'evened out'} scaling at ${Math.round(portraitScale * 100)}%. Hover or select a bird for its name. A dashed line connects a shifted bird to its fitted position. Drag to pan, wheel or pinch to zoom. Arrow keys pan, plus and minus zoom, Home resets. The species list provides keyboard selection.`}
