@@ -1,8 +1,8 @@
 # phyloBirds — personal bird phylogeny
 
-A local React/TypeScript explorer of the real **11,167-tip Aves 1.7 / Clements 2025** tree, with browser-only eBird CSV import, country-specific personal trees, an official eBird/Clements 2026 crosswalk covering **all 11,201 current species**, and local bird illustrations. Public hosting is deferred until local review, as specified in [plan.md](<plan.md>).
+A React/TypeScript explorer of the real **11,167-tip Aves 1.7 / Clements 2025** tree, with browser-only eBird CSV import, country-specific personal trees, an official eBird/Clements 2026 crosswalk covering **all 11,201 current species**, and local bird illustrations. [Open phyloBirds](https://reese-martin.github.io/phyloBirds/) or run it locally.
 
-Track the remaining GitHub Pages setup and personal-site integration in the [deployment checklist](DEPLOYMENT-PLAN.md).
+The [deployment checklist](DEPLOYMENT-PLAN.md) records the live release and remaining verification.
 
 ## Start on this computer
 
@@ -103,7 +103,7 @@ See [README-DATA.md](<README-DATA.md>), [data/coverage-report.md](<data/coverage
 - Everybird inspired the light appearance’s paper, ink and deep red palette. phyloBirds pairs locally served Fraunces and Source Sans 3 with charcoal surfaces, warm light ink and a coral accent in dark appearance. The design reference, theme behavior and font licenses are recorded in [STYLE-NOTES.md](<STYLE-NOTES.md>).
 - Stickers are decoded through a six-request queue. Resolution follows displayed physical size across **32/64/128/384 px**, with DPR capped at 2 and hysteresis to avoid repeated tier switching. A ready tier stays visible while its replacement loads. The cache uses a **32 MiB estimated decoded-byte budget** plus a soft 512-entry target; every wanted image stays protected, so a complete overview can exceed either target. Unneeded resolution copies and grayscale variants are released. Metrics estimate native RGBA/canvas bytes, not total browser/GPU RAM. Artwork availability and source-tree coverage remain independent.
 - The country map uses 177 locally prepared Natural Earth outlines, pinned and hashed under a public-domain license. Its projection, antimeridian handling, country-code joins and small-territory limitations are documented in [MAP-NOTES.md](<MAP-NOTES.md>).
-- This is the local implementation and review build. The provided personal export, including country summaries, has been verified locally; user-specific results remain in ignored files. Its six former placement gaps resolve through the official concept IDs. Public hosting is tracked in the deployment checklist. The project owner has confirmed that the Cornell taxonomy redistribution terms were reviewed for public hosting.
+- The provided personal export, including country summaries, has been verified locally; user-specific results remain in ignored files. Its six former placement gaps resolve through the official concept IDs. Public hosting is tracked in the deployment checklist. The project owner has confirmed that the Cornell taxonomy redistribution terms were reviewed for public hosting.
 
 Source regeneration uses `.\npm.cmd run data:fetch`, `.\npm.cmd run taxonomy:import` and `.\npm.cmd run data:build`. The import wrapper selects the bundled Python or Python 3 with openpyxl 3.1.5 and runs the read-only `scripts/import-clements2026.py` extractor. Original-workbook, extractor and normalized-data hashes are retained in `data/clements2026-source.json`. Run the optional independent R audit again after tree changes. The R audit details and exact source pins are in [README-DATA.md](<README-DATA.md>). The original plan is preserved unchanged.
 

@@ -2,7 +2,7 @@
 
 Updated December 1, 2026.
 
-This checklist tracks the remaining work to publish phyloBirds on GitHub Pages and make it part of a growing personal website. It supplements the original [implementation plan](plan.md).
+This checklist records the phyloBirds GitHub Pages deployment and the remaining work for hosted verification and personal-site integration. It supplements the original [implementation plan](plan.md).
 
 | Item | Current state |
 | --- | --- |
@@ -10,8 +10,10 @@ This checklist tracks the remaining work to publish phyloBirds on GitHub Pages a
 | Branch | `main` |
 | Initial project upload | Complete: [`8f6820cb`](https://github.com/Reese-Martin/phyloBirds/commit/8f6820cb46f7064b5dd6c22830eeb3217191508d) |
 | Launch address | `https://reese-martin.github.io/phyloBirds/` |
-| GitHub Pages | Publishing source and first workflow run pending |
-| Live website | Not deployed |
+| GitHub Pages | Enabled via GitHub Actions |
+| Live website | [phyloBirds](https://reese-martin.github.io/phyloBirds/) |
+| Deployed commit | [`e3d0566`](https://github.com/Reese-Martin/phyloBirds/commit/e3d0566eb6c2cda0591af36ca3ac091196e713c4) |
+| Verified deployment | [Actions run 46723437525](https://github.com/Reese-Martin/phyloBirds/actions/runs/46723437525) |
 
 Mark an item complete only after its result has been verified. Record deployment URLs, workflow runs, and remaining issues in the progress log below.
 
@@ -62,28 +64,29 @@ Acceptance: the production build opens at the chosen root or subpath without mis
 - [x] Add the [GitHub Actions workflow](.github/workflows/pages.yml) for pushes to `main` and manual runs.
 - [x] Check out the repository, set up Node 24, and install the locked dependencies with `npm ci`.
 - [x] Run `npm test`, then `npm run build:pages`. Stop deployment if either fails.
-- [ ] Build from the committed prepared assets; keep dataset fetching/regeneration and artwork generation out of the deployment workflow.
-- [ ] Keep `test:provenance` separate unless the workflow deliberately restores its pinned raw evidence. Do not upload private local evidence to make CI pass.
+- [x] Build from the committed prepared assets; keep dataset fetching/regeneration and artwork generation out of the deployment workflow.
+- [x] Keep `test:provenance` separate unless the workflow deliberately restores its pinned raw evidence. Do not upload private local evidence to make CI pass.
 - [x] Upload only `dist/` as the Pages artifact and deploy that artifact.
 - [x] Configure the job permissions, the `github-pages` deployment environment, and deployment concurrency. Make deployment depend on the successful build.
-- [ ] Confirm the artifact contains the required public files and remains within GitHub Pages' current limits.
+- [x] Verify the deployed public assets. The build is about 385 MB and the Actions artifact is about 351 MB compressed.
 
 The hosted app needs static files; the local `npm start` server is not part of the Pages deployment.
 
 ## 5. Enable Pages and publish
 
-- [ ] In the repository's **Settings > Pages > Build and deployment**, select **GitHub Actions** as the source.
-- [ ] Run the workflow and inspect its build and deployment results.
-- [ ] Open the returned HTTPS address and verify the expected release is served.
-- [ ] Record the live URL, deployed commit, and successful workflow run below.
+- [x] In the repository's **Settings > Pages > Build and deployment**, select **GitHub Actions** as the source.
+- [x] Run the workflow and inspect its build and deployment results.
+- [x] Open the returned HTTPS address and verify the expected release is served.
+- [x] Record the live URL, deployed commit, and successful workflow run below.
 
 ## 6. Verify the hosted app
 
-- [ ] Check the demo, search, taxonomy/country/year filters, Tree, Bird map, Arboretum, and growth playback.
+- [x] Verify the desktop demo, tree artwork, country filtering, Bird map, Arboretum, growth controls, refresh, bundled sample import, and PNG export at the live HTTPS address.
+- [ ] Complete the remaining search, taxonomy/year filtering, and growth playback checks.
 - [ ] Select or drag in a supported full eBird CSV; check progress, cancellation, replacement, and reconciliation. Extract ZIP exports before selecting the CSV.
 - [ ] Verify imported CSV contents are processed locally, with no observation-upload endpoint. Ordinary hosting requests still include page/data/artwork requests.
 - [ ] Check save-on-device, reload/restore, backup download/restore, and the unavailable-storage fallback. A new domain starts with separate browser storage.
-- [ ] Check PNG and animation exports, including format fallback where browser video support differs.
+- [ ] Check animation exports, including format fallback where browser video support differs.
 - [ ] Test actual iPhone Safari and Android browsers for cold loading, import, generation, pan/pinch, controls, export, and background/resume. Desktop phone-sized viewports do not replace device testing.
 - [ ] Inspect network errors, console errors, loading time, and the host's compression/cache behavior. Pages does not run the custom local server's header logic.
 - [ ] Confirm source credits, synthetic-demo labels, and privacy wording remain visible and accurate.
@@ -112,7 +115,8 @@ Acceptance: a new visitor can open the demo, import their own supported data, ex
 | 2026-11-22 | Repository preparation and clean-source validation completed. | 371 application tests, 13 source audits, and production build passed. |
 | 2026-11-23 | Initial project uploaded to GitHub. | `main` at `8f6820cb`; next hosting decision is the launch address. |
 | 2026-11-23 | Deployment tracking checklist added. | Hosting remains pending. |
-| 2026-12-01 | Selected `/phyloBirds/` as the launch path and verified the local builds. | 372 tests passed. The project owner confirmed the [taxonomy redistribution review](README-DATA.md#artwork-demo-and-attribution). The repository rename and local remote update were verified against `main` at `fbe173c8`. The Pages workflow is implemented. Its first deployment is pending. |
+| 2026-12-01 | Selected `/phyloBirds/` as the launch path and verified the local builds. | 372 tests passed. The project owner confirmed the [taxonomy redistribution review](README-DATA.md#artwork-demo-and-attribution). The repository rename and local remote update were verified against `main` at `fbe173c8`. The Pages workflow is implemented. |
+| 2026-12-01 | Published and verified the first GitHub Pages release. | [Live site](https://reese-martin.github.io/phyloBirds/) · [`e3d0566`](https://github.com/Reese-Martin/phyloBirds/commit/e3d0566eb6c2cda0591af36ca3ac091196e713c4) · [Successful Actions run](https://github.com/Reese-Martin/phyloBirds/actions/runs/46723437525). The bundled sample imported 56 records with zero exclusions or unresolved records. |
 
 ## References
 
