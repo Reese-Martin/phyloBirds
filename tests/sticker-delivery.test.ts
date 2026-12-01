@@ -26,6 +26,31 @@ describe('overview delivery',()=>{
     expect(delivery.metrics()).toMatchObject({sheetRequests:1,sheetHits:2,sheetCrops:3,directRequests:0});
     delivery.dispose();
   });
+  it('requests the catalog, shared sheet and versioned individual artwork under the build base', async () => {
+    vi.stubEnv('BASE_URL', '/phyloBirds/');
+    const fetchIndex = vi.fn(async () => new Response(JSON.stringify(index)));
+    vi.stubGlobal('fetch', fetchIndex);
+    const loadImage = vi.fn(async (_url: string) => sheet);
+    const crop = vi.fn(async () => ({ width: 32, height: 32 }) as HTMLCanvasElement);
+    const delivery = new StickerDelivery({ config: settings, loadImage, crop });
+    const individual = '/stickers/128/bird.webp';
+    try {
+      delivery.prepare(keys.slice(0, 2).map(key => ({ key })));
+      await Promise.all([delivery.load(keys[0]), delivery.load(keys[1])]);
+      await delivery.load(individual);
+
+      expect(fetchIndex).toHaveBeenCalledExactlyOnceWith('/phyloBirds/data/sheets-hash.json', expect.anything());
+      expect(loadImage.mock.calls).toEqual([
+        ['/phyloBirds/sticker-sheets/overview-hash.webp'],
+        ['/phyloBirds/stickers/128/bird.webp?v=art-hash'],
+      ]);
+      expect(crop).toHaveBeenCalledTimes(2);
+    } finally {
+      delivery.dispose();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
   it('falls back to versioned individual art when the manifest or sheet fails',async()=>{
     for(const badIndex of [true,false]){
       const requested:string[]=[];
