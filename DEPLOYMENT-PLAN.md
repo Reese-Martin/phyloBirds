@@ -1,16 +1,16 @@
 # phyloBirds deployment progress
 
-Updated: November 23, 2026.
+Updated December 1, 2026.
 
 This checklist tracks the remaining work to publish phyloBirds on GitHub Pages and make it part of a growing personal website. It supplements the original [implementation plan](plan.md).
 
 | Item | Current state |
 | --- | --- |
-| Repository | [Reese-Martin/bird-phylogeny](https://github.com/Reese-Martin/bird-phylogeny) |
+| Repository | [Reese-Martin/phyloBirds](https://github.com/Reese-Martin/phyloBirds) |
 | Branch | `main` |
-| Initial project upload | Complete: [`8f6820cb`](https://github.com/Reese-Martin/bird-phylogeny/commit/8f6820cb46f7064b5dd6c22830eeb3217191508d) |
-| Launch address | To be selected |
-| GitHub Pages | Not enabled; no deployment workflow yet |
+| Initial project upload | Complete: [`8f6820cb`](https://github.com/Reese-Martin/phyloBirds/commit/8f6820cb46f7064b5dd6c22830eeb3217191508d) |
+| Launch address | `https://reese-martin.github.io/phyloBirds/` |
+| GitHub Pages | Publishing source and first workflow run pending |
 | Live website | Not deployed |
 
 Mark an item complete only after its result has been verified. Record deployment URLs, workflow runs, and remaining issues in the progress log below.
@@ -30,41 +30,42 @@ Mark an item complete only after its result has been verified. Record deployment
 This can be done independently of hosting.
 
 - [ ] Install Git and Node 24 or newer on the laptop.
-- [ ] Clone `https://github.com/Reese-Martin/bird-phylogeny.git`.
+- [x] Clone `https://github.com/Reese-Martin/phyloBirds.git`.
 - [ ] Run `npm ci`, `npm test`, `npm run build`, and `npm start` from the cloned directory.
 - [ ] Confirm the demo, artwork, import, save/reload, backup/restore, and exports work. Normal startup needs no R, Python, API key, or raw-source downloads.
 - [ ] Use pull / commit / push to move code changes between computers. Transfer personal collections separately by CSV reimport or collection backup; browser storage does not sync through Git.
 
 ## 2. Choose the launch address
 
-- [ ] Select and record the launch URL here: **TBD**.
+- [x] Select the GitHub Pages project URL at `https://reese-martin.github.io/phyloBirds/`.
+- [x] Rename the repository on GitHub, update the local `origin` URL, and verify the new remote resolves to the same `main` commit.
 
 | Option | Preparation needed |
 | --- | --- |
-| `https://reese-martin.github.io/bird-phylogeny/` | Free project URL; make all runtime asset references work beneath `/bird-phylogeny/`. |
+| `https://reese-martin.github.io/phyloBirds/` | Selected project URL. Build with the `/phyloBirds/` base. |
 | A custom subdomain, such as `https://birds.yourname.com/` | Own and configure a domain; the app can remain at the domain root. |
 
 For a growing personal site, the proposed arrangement is a homepage at `yourname.com`, a project description at `yourname.com/projects/birds/`, and this interactive app at `birds.yourname.com`. Keep their repositories and deployments independent.
 
 ## 3. Prepare paths for the selected address
 
-- [ ] Configure Vite's build base for the selected root or subpath.
-- [ ] Make runtime data requests, fonts, favicon, demo download links, artwork, sheet catalogs, and sheet image URLs respect that base. Audit paths embedded in prepared metadata as well as source code; changing Vite's `base` alone is insufficient.
-- [ ] Use consistent URL resolution for canonical dataset paths. Preserve hash-pinned data bytes wherever possible rather than rewriting datasets solely to change their hosting address.
-- [ ] Update artwork/sheet path validation consistently, retain same-origin loading, and confirm canvas exports remain usable.
-- [ ] Verify workers, assets, refreshes, imports, and exports under the actual deployment prefix. Keep normal localhost development working.
+- [x] Set the `/phyloBirds/` base in `npm run build:pages`. The normal build serves the localhost root.
+- [x] Verify the Pages build resolves runtime data, the favicon, fonts, the sample CSV, artwork, sheet catalogs, and shared sheets beneath `/phyloBirds/`.
+- [x] Resolve canonical paths at request time and preserve the hash-pinned data and artwork catalogs.
+- [x] Retain canonical artwork and sheet validation and same-origin image loading. Verify PNG export in preview.
+- [x] Verify both production builds and test the tree, artwork, country map, sample import, Bird map, source links, and PNG export in the `/phyloBirds/` preview.
 
 Acceptance: the production build opens at the chosen root or subpath without missing assets, failed workers, or broken public-data links.
 
 ## 4. Add the deployment workflow
 
-- [ ] Add a GitHub Actions workflow for pushes to `main` and manual runs.
-- [ ] Check out the repository, set up Node 24, and install the locked dependencies with `npm ci`.
-- [ ] Run `npm test`, then `npm run build`; stop deployment if either fails.
+- [x] Add the [GitHub Actions workflow](.github/workflows/pages.yml) for pushes to `main` and manual runs.
+- [x] Check out the repository, set up Node 24, and install the locked dependencies with `npm ci`.
+- [x] Run `npm test`, then `npm run build:pages`. Stop deployment if either fails.
 - [ ] Build from the committed prepared assets; keep dataset fetching/regeneration and artwork generation out of the deployment workflow.
 - [ ] Keep `test:provenance` separate unless the workflow deliberately restores its pinned raw evidence. Do not upload private local evidence to make CI pass.
-- [ ] Upload only `dist/` as the Pages artifact and deploy that artifact.
-- [ ] Configure the required `contents: read`, `pages: write`, and `id-token: write` permissions, the `github-pages` deployment environment, and deployment concurrency. Make deployment depend on the successful build.
+- [x] Upload only `dist/` as the Pages artifact and deploy that artifact.
+- [x] Configure the job permissions, the `github-pages` deployment environment, and deployment concurrency. Make deployment depend on the successful build.
 - [ ] Confirm the artifact contains the required public files and remains within GitHub Pages' current limits.
 
 The hosted app needs static files; the local `npm start` server is not part of the Pages deployment.
@@ -110,7 +111,8 @@ Acceptance: a new visitor can open the demo, import their own supported data, ex
 | --- | --- | --- |
 | 2026-11-22 | Repository preparation and clean-source validation completed. | 371 application tests, 13 source audits, and production build passed. |
 | 2026-11-23 | Initial project uploaded to GitHub. | `main` at `8f6820cb`; next hosting decision is the launch address. |
-| 2026-11-23 | Deployment tracking checklist added. | Hosting remains pending; this document tracks the remaining work. |
+| 2026-11-23 | Deployment tracking checklist added. | Hosting remains pending. |
+| 2026-12-01 | Selected `/phyloBirds/` as the launch path and verified the local builds. | 372 tests passed. The project owner confirmed the [taxonomy redistribution review](README-DATA.md#artwork-demo-and-attribution). The repository rename and local remote update were verified against `main` at `fbe173c8`. The Pages workflow is implemented. Its first deployment is pending. |
 
 ## References
 

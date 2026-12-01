@@ -90,6 +90,6 @@ Credit: **Stickers: huashu-bird-sticker, CC BY 4.0. Resized and trimmed by Every
 
 These are AI-generated illustrations. Available source review scores are preserved as artwork metadata; quality status and tree mapping status are independent. Missing or questionable illustrations use the app's fallback. `sticker` points to the 384 px card asset and `stickerSmall` to the 128 px tree thumbnail. They are not identification photographs. No Everybird parser implementation was copied; its MIT license is retained alongside metadata attribution in `public/data/LICENSE-everybird.txt`. The sticker license is in `public/data/LICENSE-stickers.txt`.
 
-Cornell's reference response does not declare an open-data redistribution license. Attribution is preserved, and its terms should be checked before the later public-release milestone. This does not affect the explicitly local development and review workflow.
+The project owner confirmed on December 1, 2026 that the Cornell taxonomy redistribution terms were reviewed and the prepared taxonomy can be included in the public site. The app and its provenance records retain Cornell attribution.
 
 `public/demo/MyEBirdData-sample.csv` contains real taxon names and wholly invented dates, counts and checklist identifiers. It contains no personal observations.
