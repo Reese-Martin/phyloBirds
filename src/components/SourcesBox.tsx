@@ -21,6 +21,10 @@ export function SourcesBox({ taxonomyVersion, onExpand }: { taxonomyVersion: str
           <dd>Species names follow eBird/Clements {taxonomyVersion}. <External href={sources.taxonomy}>Cornell Lab checklist and citation</External> · <External href={publicAssetUrl('/data/coverage.json')}>Tree coverage</External></dd>
         </div>
         <div>
+          <dt>Bird map</dt>
+          <dd>Metric MDS initialized with UMAP by McInnes, Healy, and Melville. <External href="https://github.com/PAIR-code/umap-js">PAIR’s umap-js implementation (MIT)</External></dd>
+        </div>
+        <div>
           <dt>World map</dt>
           <dd><External href={sources.map}>Natural Earth 1:110m country boundaries</External> · <External href={sources.mapTerms}>Public domain</External></dd>
         </div>

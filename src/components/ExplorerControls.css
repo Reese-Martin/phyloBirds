@@ -1,10 +1,5 @@
 .growth-controls-wrap{flex:0 0 auto;border:0;margin:0;padding:0;min-width:0}
 .exporting [inert]{cursor:wait}
-.country-growth-open:not(.collection-open) .collection-panel{display:none}
-.app-shell .collection-panel{position:relative}
-.app-shell .collection-close{display:none;position:absolute;top:8px;right:12px;z-index:2;align-items:center;justify-content:center;width:44px;height:44px;padding:8px;border:1px solid var(--hairline);border-radius:7px;background:var(--paper)}
-.app-shell.country-growth-open .collection-close{display:inline-flex}
-.country-growth-open .collection-intro{padding-top:62px}
 .growth-view-toggle{display:flex;align-items:center;gap:3px;flex-wrap:wrap;min-width:0;margin-top:10px;padding:3px;border:1px solid var(--hairline);border-radius:6px;background:var(--paper);width:fit-content;max-width:100%}
 .growth-view-toggle>button{min-height:34px;padding:6px 11px;font-size:12px;border-radius:4px;color:var(--muted)}
 .growth-view-toggle>button[aria-pressed=true]{background:var(--surface);color:var(--accent);font-weight:700}
@@ -14,31 +9,32 @@
 .arboretum-main{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;background:var(--paper)}
 .app-shell .brand>svg{width:40px;height:40px}
 
-/* Scope stays visible; presentation choices live in View settings. */
-.explore-scope{position:relative;z-index:6;flex:0 0 auto;min-width:0;margin:0 20px;padding:12px 14px 10px;border:1px solid var(--hairline);border-radius:10px;background:var(--paper)}
-.explore-scope[hidden]{display:none}
-.scope-row{display:grid;grid-template-columns:minmax(100px,.55fr) minmax(0,1.35fr);align-items:end;gap:12px}
-.scope-field{display:flex;flex-direction:column;gap:5px;min-width:0}
-.scope-label{display:block;color:var(--muted);font:500 10px/1.2 var(--mono-font);letter-spacing:.035em;text-transform:uppercase}
-.scope-input{width:100%;min-width:0;height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
-select.scope-input{padding-right:8px;text-overflow:ellipsis}
-.scope-taxon{display:flex;align-items:end;gap:7px;min-width:0}
+/* Put the scope, view and export controls in the same responsive toolbar. */
+.explore-scope{flex:0 1 auto;min-width:0;margin:0;padding:0;border:0}
+.scope-row,.scope-field{display:flex;align-items:center;gap:7px;min-width:0}
+.scope-row{gap:12px}
+.scope-label{color:var(--muted);font-size:11px;white-space:nowrap}
+.scope-input{width:auto;min-width:0;max-width:185px;height:36px;padding:4px 8px;border:1px solid var(--hairline);border-radius:7px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px;cursor:pointer;text-overflow:ellipsis}
+.scope-taxon{display:flex;align-items:center;gap:7px;min-width:0}
 .scope-taxon>.scope-field{flex:1;min-width:0}
-.level-up{display:flex;align-items:center;justify-content:center;flex:0 0 42px;width:42px;height:42px;border:1px solid var(--hairline);border-radius:7px;background:var(--surface)}
+.level-up{display:flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;border:1px solid var(--hairline);border-radius:7px;background:var(--surface)}
 .level-up svg{transform:rotate(-90deg)}
 .level-up:hover:not(:disabled){border-color:var(--line)}
-.scope-summary{margin-top:8px;color:var(--muted);font-size:11px;line-height:1.45}
+.scope-summary,.sample-marker{color:var(--muted);font-size:11px;line-height:1.45}
 
-.app-shell .stage-topbar{justify-content:flex-start;gap:8px 12px;flex-wrap:wrap}
+.app-shell .stage-topbar{justify-content:flex-start;gap:7px 14px;min-height:0;padding-block:7px;flex-wrap:wrap}
 .view-switch{display:flex;gap:2px;padding:3px;border:1px solid var(--hairline);border-radius:7px;background:var(--surface);flex-shrink:0}
 .view-switch>button{min-height:31px;padding:5px 11px;border:1px solid transparent;border-radius:5px;font-size:12px;color:var(--muted)}
 .view-switch>button[aria-pressed=true]{background:var(--paper);border-color:var(--hairline);color:var(--accent);font-weight:700}
 .view-switch>button>span{font:9px var(--mono-font);margin-left:4px}
 .explorer-utilities,.explorer-view-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-.explorer-utilities{flex:1 1 auto}
-.explorer-view-actions{margin-left:auto;justify-content:flex-end}
-.app-shell .find-bird-button{display:none}
-.app-shell.country-growth-open .find-bird-button{display:inline-flex}
+.explorer-utilities{flex:0 1 auto}
+.explorer-view-actions{flex:0 0 auto;justify-content:flex-start}.explorer-view-actions .export-button{min-height:36px;padding-block:5px}
+.bird-search-tools .segmented{margin-top:0}
+.bird-search-results{max-height:min(48dvh,420px);padding-inline:0}
+.collection-options-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:9px}
+.collection-options-list .danger{color:var(--accent);grid-column:1/-1;justify-self:start}
+.collection-options-button{letter-spacing:.08em}
 
 /* Reused controls have no toolbar flex widths inside the settings dialog. */
 .view-settings-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:20px 18px}
@@ -55,21 +51,18 @@ select.scope-input{padding-right:8px;text-overflow:ellipsis}
 
 .plot-region{position:relative;display:flex;flex:1;min-height:0;align-items:stretch;overflow:hidden}
 .app-shell .plot-region>.tree-canvas-wrap{flex:1 1 auto;width:auto;min-width:0;min-height:0}
-.app-shell .plot-region>.tree-controls{position:static;align-self:flex-end;flex:0 0 auto;left:auto;bottom:auto;margin:0 6px 16px 14px;border-radius:7px}
+.stage-bottom .tree-controls{position:static;flex:0 0 auto;flex-direction:row;padding:1px;border-radius:7px}.stage-bottom .tree-controls button{width:36px;height:34px}
 .app-shell .plot-region>.species-card{position:static;align-self:flex-start;flex:0 0 248px;width:248px;min-width:0;max-height:calc(100% - 20px);margin:8px 14px 12px 8px;border-radius:8px;box-shadow:none}
+.app-shell .stage-bottom{gap:5px 15px;min-height:0;padding-block:4px}
 .artwork-loading{font-size:10px;color:var(--muted);min-width:0;line-height:1.4}
 .artwork-loading:empty,.stage-bottom>.legend:empty{display:none}
 .stage-bottom-tools{display:flex;flex:0 1 auto;align-items:center;justify-content:flex-end;gap:13px;margin-left:auto;min-width:0}
-.world-map-shortcut{display:grid;justify-items:center;align-content:center;gap:2px;min-height:49px;max-width:140px;padding:4px 8px;border:1px solid var(--hairline);border-radius:7px;background:var(--surface);font-size:11px;line-height:1.15;text-align:center;color:var(--ink)}
-.world-map-shortcut:hover:not(:disabled){border-color:var(--line);color:var(--accent)}
-.world-map-land{display:block;width:60px;height:30px;background:currentColor;opacity:.68;mask:url('/world-map-thumbnail.svg') center / contain no-repeat}
-.world-map-shortcut>span:last-child{overflow-wrap:anywhere}
 .legend i.growing-branch{height:2px;background:var(--accent)}
 .placement-details>summary,.report-counting-help>summary{cursor:pointer;color:var(--muted)}
 .placement-details{margin-bottom:12px}
 .placement-details .mapping-note,.report-counting-help p{margin-top:6px}
 .report-counting-help{margin:12px 0 16px}
-.tree-scale-legend{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-end;gap:4px;margin-left:auto;max-width:100%;color:var(--muted);font-size:10px;line-height:1.35;text-align:right}
+.tree-scale-legend{display:flex;flex:0 1 auto;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:4px 8px;margin-left:auto;max-width:100%;color:var(--muted);font-size:10px;line-height:1.35;text-align:right}
 .tree-scale-legend>span:first-child{font-weight:600;color:var(--ink)}
 .branch-distance-scale{display:flex;align-items:center;justify-content:flex-end;gap:9px;max-width:100%}
 .branch-distance-scale svg{flex-shrink:0;overflow:visible}
@@ -87,54 +80,48 @@ select.scope-input{padding-right:8px;text-overflow:ellipsis}
 .map-dialog .dialog-body{padding-top:16px}
 
 @media(max-width:1040px){
-  .explore-scope{margin-left:14px;margin-right:14px;padding:11px 12px 9px}
   .scope-row{gap:9px}
 }
 @media(max-width:900px){
   .app-section-arboretum{height:100dvh;min-height:0}
   .section-navigation{padding:0 16px}
-  .app-shell:not(.collection-open) .collection-panel{display:none}
-  .app-shell .collection-close,.app-shell .find-bird-button{display:inline-flex}
-  .app-shell .collection-intro{padding-top:62px}
   .app-shell .tree-stage{height:max(600px,calc(100dvh - 106px))}
-  .app-shell.collection-open .tree-stage{height:750px}
   .artwork-loading{font-size:9px}
 }
 @media(max-width:730px){
   .app-shell .header-actions .map-button{display:none}
   .app-shell .stage-bottom{flex-wrap:wrap;gap:5px 12px}
   .app-shell .stage-topbar{gap:7px 10px}
-  .explorer-view-actions{flex:1 1 100%}
 }
 @media(max-width:560px){
   .section-navigation>button{min-height:44px}
   .growth-view-toggle{width:100%}
   .growth-view-toggle>button{flex:1;min-height:44px;padding:6px;font-size:11px}
   .app-shell .brand>svg{width:32px;height:32px}
-  .app-shell .tree-stage,.app-shell.collection-open .tree-stage{height:auto;min-height:calc(100dvh - 106px)}
-  .app-shell .stage-topbar{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 8px;min-height:0;padding:8px 12px}
-  .view-switch{min-width:0;padding:2px}
-  .view-switch>button{min-height:38px;padding:5px 9px;font-size:11px}
-  .explorer-utilities{justify-content:flex-end;gap:6px;flex-wrap:nowrap}
-  .explorer-view-actions{grid-column:1/-1;gap:6px;justify-content:flex-end;margin:0}
-  .app-shell .stage-topbar .export-button{min-height:40px;padding:7px 8px;gap:5px;font-size:11px;white-space:nowrap}
-  .app-shell .explorer-utilities .export-button{min-height:44px}
-  .explore-scope{margin:0 12px;padding:8px 10px;border-radius:9px}
-  .scope-row{grid-template-columns:minmax(90px,.65fr) minmax(0,1.2fr);gap:6px 9px}
-  .scope-field{gap:3px}
-  .scope-label{font-size:9px;line-height:12px}
-  .scope-input{height:44px;padding:8px 9px;font-size:14px}
-  .scope-taxon{gap:5px}
-  .stage-bottom-tools{gap:8px}
+  .app-shell .tree-stage{height:auto;min-height:calc(100dvh - 106px)}
+  .app-shell .stage-topbar{gap:6px 8px;padding:8px 12px}
+  .app-shell .stage-topbar .export-button{min-height:44px;padding:6px 8px;gap:5px;font-size:11px}
+  .explore-scope{flex:1 1 100%}
+  .explorer-utilities{margin-left:auto;flex-wrap:nowrap;gap:4px}
+  .explorer-utilities .toolbar-optional-label{display:none}
+  .explorer-utilities button:has(.toolbar-optional-label){min-width:44px}
+  .explorer-view-actions{flex-basis:100%}
+  .explorer-view-actions .export-button{min-height:44px}
+  .scope-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px}
+  .scope-field{flex-direction:column;align-items:stretch;gap:3px}
+  .scope-taxon{align-items:flex-end}
+  .scope-input{width:100%;max-width:none;height:44px;font-size:13px}
   .level-up{flex-basis:44px;width:44px;height:44px}
-  .scope-summary{margin-top:6px;font-size:10px;line-height:1.4}
+  .stage-bottom-tools{gap:8px}
+  .stage-bottom .tree-controls button{width:44px;height:44px}
+  .app-shell .header-actions{gap:5px}
+  .app-shell .header-actions .theme-toggle{margin-right:0}
   .view-settings-options{gap:17px 12px}
   .view-settings-options .layout-toggle,.bird-order-control select{min-height:44px;height:auto}
   .view-settings-options .layout-toggle button{min-height:44px;padding:6px;font-size:11px;white-space:normal}
   .view-settings-options .bird-order-control select{height:44px;font-size:14px}
   .app-shell .plot-region{flex:1 0 auto;flex-wrap:wrap;min-height:340px}
-  .app-shell .plot-region>.tree-canvas-wrap{flex:1 1 0;height:clamp(340px,52svh,480px);min-height:340px;max-width:100%}
-  .app-shell .plot-region>.tree-controls{margin:0 4px 14px 8px}
+  .app-shell .plot-region>.tree-canvas-wrap{flex:1 0 100%;height:max(360px,56svh);min-height:360px;max-width:100%}
   .app-shell .plot-region>.species-card{flex:1 1 calc(100% - 24px);width:auto;max-height:360px;margin:8px 12px 12px}
   .embedding-notes{padding:5px 14px 2px;gap:3px 10px;font-size:10px}
   .embedding-notes>p{min-width:0;flex-basis:100%}
@@ -144,7 +131,6 @@ select.scope-input{padding-right:8px;text-overflow:ellipsis}
 @media(max-width:380px){
   .app-shell .stage-topbar{gap:6px}
   .view-switch>button{padding-left:7px;padding-right:7px}
-  .app-shell .stage-topbar .export-button{padding-left:6px;padding-right:6px;font-size:10px}
-  .explorer-utilities{gap:4px;flex-wrap:wrap}
+  .app-shell .stage-topbar .export-button{padding-inline:7px}
   .view-settings-options{grid-template-columns:minmax(0,1fr)}
 }
