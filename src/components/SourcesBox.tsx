@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { sources } from '../sources';
+import { publicAssetUrl } from '../public-assets';
 import './SourcesBox.css';
 
 function External({ href, children }: { href: string; children: ReactNode }) {
@@ -17,7 +18,7 @@ export function SourcesBox({ taxonomyVersion, onExpand }: { taxonomyVersion: str
         </div>
         <div>
           <dt>Taxonomy</dt>
-          <dd>Species names follow eBird/Clements {taxonomyVersion}. <External href={sources.taxonomy}>Cornell Lab checklist and citation</External> · <External href="/data/coverage.json">Tree coverage</External></dd>
+          <dd>Species names follow eBird/Clements {taxonomyVersion}. <External href={sources.taxonomy}>Cornell Lab checklist and citation</External> · <External href={publicAssetUrl('/data/coverage.json')}>Tree coverage</External></dd>
         </div>
         <div>
           <dt>World map</dt>
@@ -36,7 +37,7 @@ export function SourcesBox({ taxonomyVersion, onExpand }: { taxonomyVersion: str
           <dd><External href={sources.everybird}>Everybird by Yusuf Taleb</External> inspired the illustrated life list and visual design. The stacked radial portraits were inspired by <External href={sources.radialInspiration}>McCullough et al. (2026)</External>.</dd>
         </div>
       </dl>
-      <p className="sources-records"><External href="/data/manifest.json">Source manifest</External> · <External href="/data/tree-audit.json">Tree audit</External> · <a href="/data/tree-citations.csv" download>Supporting tree studies</a></p>
+      <p className="sources-records"><External href={publicAssetUrl('/data/manifest.json')}>Source manifest</External> · <External href={publicAssetUrl('/data/tree-audit.json')}>Tree audit</External> · <a href={publicAssetUrl('/data/tree-citations.csv')} download>Supporting tree studies</a></p>
     </div>
   </details>;
 }

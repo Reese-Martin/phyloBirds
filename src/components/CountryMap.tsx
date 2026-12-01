@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import type { CountryCollection } from '../types';
+import { publicAssetUrl } from '../public-assets';
 import './CountryMap.css';
 
 interface CountryShape { id: string; code: string | null; name: string; path: string }
@@ -54,7 +55,7 @@ export function CountryMap({ countries, selectedCountry, onSelectCountry, hasCou
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/data/world-countries.json', { signal: controller.signal }).then(async response => {
+    fetch(publicAssetUrl('/data/world-countries.json'), { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error(`Map data could not be loaded (${response.status}).`);
       const data = await response.json() as WorldCountries;
       if (data.schemaVersion !== 1 || !Array.isArray(data.countries) || data.countries.some(country => typeof country.path !== 'string')) throw new Error('The local country map has an unsupported format.');

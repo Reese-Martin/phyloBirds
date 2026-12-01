@@ -1,4 +1,5 @@
 import config from '../generated/sticker-delivery.json';
+import { publicAssetUrl } from '../public-assets';
 import { ArtworkCache, type ArtworkRequest } from './artwork-cache';
 import { LocalImageLoader, type ArtworkImage } from './artwork-image-loader';
 
@@ -93,14 +94,17 @@ export class StickerDelivery {
     if(!this.catalogPromise)this.catalogPromise=(async()=>{
       const timer=setTimeout(()=>this.controller.abort(),4000);
       try {
-        const raw=this.options.fetchIndex?await this.options.fetchIndex():await fetch(this.settings.indexUrl,{signal:this.controller.signal}).then(response=>{if(!response.ok)throw new Error('Sticker sheets unavailable.');return response.json();});
+        const raw=this.options.fetchIndex?await this.options.fetchIndex():await fetch(publicAssetUrl(this.settings.indexUrl),{signal:this.controller.signal}).then(response=>{if(!response.ok)throw new Error('Sticker sheets unavailable.');return response.json();});
         const index=validateSheetIndex(raw,this.settings.revision);if(this.stopped)return undefined;
         this.catalog=index;this.chosen=chooseStickerSheets(index,this.wanted);return index;
       }catch{this.counters.indexFailures++;return undefined;}finally{clearTimeout(timer);}
     })();
     return this.catalogPromise;
   }
-  private image(path:string) {return this.options.loadImage?this.options.loadImage(path):this.loader.load(path);}
+  private image(path: string) {
+    const url = publicAssetUrl(path);
+    return this.options.loadImage ? this.options.loadImage(url) : this.loader.load(url);
+  }
   async load(path:string):Promise<ArtworkImage> {
     if(this.stopped)throw new Error('Artwork loader disposed.');
     const normalized=plainPath(path);
