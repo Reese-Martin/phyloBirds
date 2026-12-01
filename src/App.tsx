@@ -25,6 +25,7 @@ import { SharedArtworkPool } from './tree/shared-artwork';
 import { GrowthTimeline, usePrefersReducedMotion } from './components/GrowthTimeline';
 import { SourcesBox } from './components/SourcesBox';
 import { exportCredits as credit } from './sources';
+import { publicAssetUrl } from './public-assets';
 import './components/ExplorerControls.css';
 
 type Manifest = Record<string, unknown>;
@@ -58,7 +59,7 @@ function Sticker({ taxon, size = 'small' }: { taxon?: Taxon; size?: 'small' | 'l
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [taxon?.sticker]);
   return <span className={`sticker ${size}`}>
-    {taxon?.sticker && !/questionable|rejected|unsafe|quality-fallback/i.test(taxon.artworkStatus || '') && !failed ? <img src={versionArtworkUrl(size === 'small' ? taxon.stickerSmall || taxon.sticker : taxon.sticker)} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)}/> : <BirdMark/>}
+    {taxon?.sticker && !/questionable|rejected|unsafe|quality-fallback/i.test(taxon.artworkStatus || '') && !failed ? <img src={publicAssetUrl(versionArtworkUrl(size === 'small' ? taxon.stickerSmall || taxon.sticker : taxon.sticker))} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)}/> : <BirdMark/>}
   </span>;
 }
 function Dialog({ title, children, onClose, wide = false, map = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean; map?: boolean }) {
@@ -165,7 +166,7 @@ export default function App() {
   useEffect(() => {
     let alive = true;
     Promise.all(['tree', 'taxa', 'manifest', 'coverage'].map(async name => {
-      const response = await fetch(`/data/${name}.json`); if (!response.ok) throw new Error(`Could not load ${name} (${response.status}).`); return response.json();
+      const response = await fetch(publicAssetUrl(`/data/${name}.json`)); if (!response.ok) throw new Error(`Could not load ${name} (${response.status}).`); return response.json();
     })).then(async ([tree, taxa, manifest, coverage]) => {
       if (!alive) return;
       const loaded = { tree: tree as TreeData, taxa: taxa as Taxon[], manifest, coverage };
@@ -234,7 +235,7 @@ export default function App() {
     if (stickerGeometry) return;
     const controller = new AbortController();
     setGeometryError('');
-    fetch('/data/sticker-geometry.json', { signal: controller.signal }).then(async response => {
+    fetch(publicAssetUrl('/data/sticker-geometry.json'), { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error(`Could not load sticker measurements (${response.status}).`);
       const measurements = await response.json();
       if (measurements.version !== 1 || !measurements.species || typeof measurements.species !== 'object') throw new Error('The local sticker measurements are invalid.');
@@ -245,7 +246,7 @@ export default function App() {
   useEffect(() => {
     if (displayMode !== 'tree' || portraitOrder !== 'color' || stickerColors) return;
     const controller = new AbortController(); setColorError('');
-    fetch('/data/sticker-colors.json', { signal: controller.signal }).then(async response => {
+    fetch(publicAssetUrl('/data/sticker-colors.json'), { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error(`Could not load illustration colors (${response.status}).`);
       const colors = await response.json();
       if (colors.version !== 1 || !colors.species || typeof colors.species !== 'object') throw new Error('The local illustration colors are invalid.');
@@ -256,7 +257,7 @@ export default function App() {
   useEffect(() => {
     if (displayMode !== 'umap' || collisionMasks) return;
     const controller = new AbortController(); setCollisionError('');
-    fetch('/data/sticker-collision-masks.json', { signal: controller.signal }).then(async response => {
+    fetch(publicAssetUrl('/data/sticker-collision-masks.json'), { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error(`Could not load collision outlines (${response.status}).`);
       const masks = await response.json();
       if (masks.version !== 1 || !masks.species || typeof masks.species !== 'object') throw new Error('The local collision outlines are invalid.');
@@ -713,7 +714,7 @@ export default function App() {
       {importError && <p className="error-message" role="alert">{importError}</p>}
       <p className="privacy-note"><Icon name="shield" size={18}/>Coordinates, location names, comments and checklist IDs are never saved. Country-level species summaries support the map. Importing replaces the session collection when it finishes. Use Save on device to keep the result.</p>
       <p className="fine-print">The total is species recorded in your export. It may differ from eBird’s official life list, which applies additional eligibility rules. <a href="https://support.ebird.org/en/support/solutions/articles/48000838205-download-ebird-data" target="_blank" rel="noreferrer">Export help ↗</a></p>
-      <button className="text-button" disabled={busy} onClick={async () => { try { const response = await fetch('/demo/MyEBirdData-sample.csv'); if (!response.ok) throw new Error('Sample file unavailable.'); await importFile(new File([await response.blob()], 'MyEBirdData-sample.csv', { type: 'text/csv' }), true); } catch { setImportError('Could not read the local sample CSV.'); } }}>Try the invented sample CSV instead <Icon name="arrow" size={12}/></button>
+      <button className="text-button" disabled={busy} onClick={async () => { try { const response = await fetch(publicAssetUrl('/demo/MyEBirdData-sample.csv')); if (!response.ok) throw new Error('Sample file unavailable.'); await importFile(new File([await response.blob()], 'MyEBirdData-sample.csv', { type: 'text/csv' }), true); } catch { setImportError('Could not read the local sample CSV.'); } }}>Try the invented sample CSV instead <Icon name="arrow" size={12}/></button>
     </Dialog>}
     {modal === 'report' && <Dialog title="Full import report" onClose={() => setModal(null)} wide>
       <p className="report-scope">Results for your full import.</p>
