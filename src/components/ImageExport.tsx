@@ -19,6 +19,7 @@ const countOptions: { value: ImageCount; label: string }[] = [
 export default function ImageExport({ capture, theme, kind }: ImageExportProps) {
   const [settings, setSettings] = useState<ImageExportSettings>(() => ({
     ...defaultImageSettings, theme, title: kind === 'tree' ? 'Your Tree' : 'Bird Map',
+    count: kind === 'map' ? 'medium' : defaultImageSettings.count,
   }));
   const [scene, setScene] = useState<ImageExportScene | null>(null);
   const [prepared, setPrepared] = useState<{ settings: ImageExportSettings; file: File } | null>(null);
@@ -136,13 +137,14 @@ export default function ImageExport({ capture, theme, kind }: ImageExportProps) 
         <span>Title <small>optional</small></span>
         <input type="text" value={settings.title} maxLength={80} placeholder="Reese’s Collection" onChange={event => update('title', event.target.value)}/>
       </label>
-      {scene?.supportsPortraitsOnly && <div className="image-export-row" role="group" aria-label="Artwork">
-        <span>Artwork</span>
+      {kind === 'tree' && scene && <fieldset className="image-export-field">
+        <legend>Artwork</legend>
         <div className="image-export-choice">
-          <button type="button" aria-pressed={!settings.portraitsOnly} onClick={() => update('portraitsOnly', false)}>Tree and birds</button>
-          <button type="button" aria-pressed={settings.portraitsOnly} onClick={() => update('portraitsOnly', true)}>Birds only</button>
+          <button type="button" aria-pressed={settings.arrangement === 'current'} onClick={() => update('arrangement', 'current')}>{scene.supportsPortraitsOnly ? 'Tree and birds' : 'Birds only'}</button>
+          {scene.supportsPortraitsOnly && <button type="button" aria-pressed={settings.arrangement === 'portraits'} onClick={() => update('arrangement', 'portraits')}>Birds only</button>}
+          <button type="button" aria-pressed={settings.arrangement === 'center-label'} onClick={() => update('arrangement', 'center-label')}>Center title and count</button>
         </div>
-      </div>}
+      </fieldset>}
       <div className="image-export-row" role="group" aria-label="Appearance">
         <span>Appearance</span>
         <div className="image-export-choice">

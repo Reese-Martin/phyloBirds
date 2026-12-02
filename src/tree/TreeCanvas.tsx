@@ -11,7 +11,7 @@ import { ArtworkResolver } from './artwork-resolution';
 import { drawTreeScene, treeGrowthBranches, treeGrowthPoints, type TreeGrowthReveal, type HitBox, type RendererOrder, type OrderWedge, type RadialPortrait } from './renderer';
 import { themeColors, type ColorPalette } from './visual-theme';
 import { useResolvedTheme } from '../theme';
-import { colorRadialAngles, compactRadialAngles, radialPortraitSizes, radialStickerBounds, radialStickerLayout, radialViewportFit } from './radial-sticker-placement';
+import { colorRadialAngles, compactRadialAngles, radialPortraitSizes, radialStickerBounds, radialStickerLayout, radialViewportFit, treePortraitExclusionRadius, type AnnotationRect } from './radial-sticker-placement';
 import type { StickerGeometryData, StickerSizeMode } from '../embedding/sticker-types';
 import type { StickerColorsFile } from './color-order';
 import { branchScale, type BranchScale } from './scale-legend';
@@ -111,7 +111,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     ctx: CanvasRenderingContext2D, viewSize: Size, transform: Pick<ZoomTransform, 'x' | 'y' | 'k'>,
     png?: {
       cache: ArtworkClient; portraits: RadialPortrait[]; resolver: ArtworkResolver;
-      colors: Readonly<ColorPalette>; transparent: boolean; portraitsOnly: boolean;
+      colors: Readonly<ColorPalette>; transparent: boolean; portraitsOnly: boolean; centerLabel?: AnnotationRect;
     },
   ) => number>(() => 0);
   const imageCacheRef = useRef<ArtworkClient | null>(null);
@@ -312,7 +312,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       focusedOrder, hoveredOrder: png ? null : hoveredOrderRef.current,
       radialPortraits: png?.portraits ?? radialPortraits, hoveredCode: png ? null : hoveredCodeRef.current,
       showTree: showTree && !png?.portraitsOnly, speciesCount: sceneSpeciesCount, centerRadius,
-      colors: png?.colors ?? colors, transparentBackground: png?.transparent, showCenterCount: !png,
+      colors: png?.colors ?? colors, transparentBackground: png?.transparent, showCenterCount: !png, centerLabel: png?.centerLabel,
       artworkResolver: png?.resolver ?? artworkResolverRef.current, pixelRatio: png ? 1 : Math.min(2, window.devicePixelRatio || 1),
       growth:growthState&&growthPaths&&growthBranchPlan&&newGrowthPath?{revealedCodes:growthState.codes,newCodes:growthState.newCodes,newTipIds:growthState.newTipIds,progress:growthProgress,newPath:newGrowthPath,branchPlan:growthBranchPlan}:undefined,
     });
@@ -515,6 +515,9 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       const captured = sceneRef.current;
       const visiblePortraits = growthState ? radialPortraits.filter(portrait => growthState.codes.has(portrait.code)) : radialPortraits;
       const treeBounds = growthState ? radialStickerBounds(visiblePortraits) : radialLayout.bounds;
+      const labelRadius = showTree ? treePortraitExclusionRadius : centerRadius;
+      // Inscribe the label area in the disk already kept clear of portraits.
+      const centerReserve = { x: 0, y: 0, width: labelRadius * 1.7, height: labelRadius * 0.8 };
       const cache = createArtworkCache(() => {});
       const resolver = new ArtworkResolver();
       let birdsOnly: { portraits: RadialPortrait[]; bounds: typeof treeBounds } | undefined;
@@ -532,16 +535,22 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       return {
         speciesCount: sceneSpeciesCount,
         supportsPortraitsOnly: showTree,
-        bounds: portraitsOnly => showTree && portraitsOnly ? getPortraitArrangement().bounds : treeBounds,
+        layout(arrangement) {
+          if (arrangement === 'center-label') return { bounds: treeBounds, centerReserve };
+          return { bounds: showTree && arrangement === 'portraits' ? getPortraitArrangement().bounds : treeBounds };
+        },
         paint(ctx, plan, settings, colors) {
-          const portraits = showTree && settings.portraitsOnly ? getPortraitArrangement().portraits : visiblePortraits;
-          captured(ctx, plan.viewport, plan.transform, { cache, resolver, portraits, colors, transparent: settings.transparent, portraitsOnly: settings.portraitsOnly });
+          const portraits = showTree && settings.arrangement === 'portraits' ? getPortraitArrangement().portraits : visiblePortraits;
+          captured(ctx, plan.viewport, plan.transform, {
+            cache, resolver, portraits, colors, transparent: settings.transparent,
+            portraitsOnly: settings.arrangement !== 'current', centerLabel: plan.centerLabel,
+          });
         },
         settleArtwork: () => cache.settleVisible(8000),
         dispose: () => cache.dispose(),
       };
     },
-  }), [reset, focusSpecies, focusClade, radialPortraits, radialLayout.bounds, growthState, sceneSpeciesCount, showTree]);
+  }), [reset, focusSpecies, focusClade, radialPortraits, radialLayout.bounds, growthState, sceneSpeciesCount, showTree, centerRadius]);
 
   return <div ref={wrapperRef} className={className || 'tree-canvas-wrap'} style={{ width: '100%', height: '100%', minHeight: 0, position: 'relative', overflow: 'hidden' }}>
     <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block', touchAction: interactive?'none':'auto', cursor: interactive?'grab':'default' }}

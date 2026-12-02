@@ -174,7 +174,9 @@ function packRadialOrder(sorted:readonly RadialStickerInput[],exclusionRadius:nu
   return {points:placed,bounds:radialStickerBounds(placed,exclusionRadius),maxRadius,maxAngleError,overlapCount:0};
 }
 
-export function radialStickerBounds(points: readonly RadialStickerPlacement[], exclusionRadius = 1.14): RadialStickerBounds {
+export const treePortraitExclusionRadius = 1.14;
+
+export function radialStickerBounds(points: readonly RadialStickerPlacement[], exclusionRadius = treePortraitExclusionRadius): RadialStickerBounds {
   let minX = -exclusionRadius, minY = -exclusionRadius, maxX = exclusionRadius, maxY = exclusionRadius;
   for (const point of points) {
     const bounds = box(point);
@@ -194,7 +196,7 @@ export function radialStickerBounds(points: readonly RadialStickerPlacement[], e
  * Angles, dimensions, branch geometry and the tree exclusion disk never change.
  */
 export function radialStickerLayout(input:readonly RadialStickerInput[],options:{exclusionRadius?:number;gap?:number}={}):RadialStickerLayout {
-  const exclusionRadius=options.exclusionRadius??1.14,gap=options.gap??0.008;
+  const exclusionRadius=options.exclusionRadius??treePortraitExclusionRadius,gap=options.gap??0.008;
   if(!Number.isFinite(exclusionRadius)||exclusionRadius<0||!Number.isFinite(gap)||gap<0)throw new Error('Invalid radial portrait spacing.');
   const ids=new Set<string>();
   for(const p of input){if(!p.id||ids.has(p.id))throw new Error('Radial portrait IDs must be unique.');ids.add(p.id);if(![p.angle,p.width,p.height].every(Number.isFinite)||p.width<=0||p.height<=0)throw new Error('Invalid radial portrait geometry.');}

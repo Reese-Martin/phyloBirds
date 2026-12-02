@@ -85,7 +85,7 @@ export const ClusterCanvas = forwardRef<TreeCanvasHandle, ClusterCanvasProps>(fu
     ctx: CanvasRenderingContext2D, viewSize: Size, transform: Pick<ZoomTransform, 'x' | 'y' | 'k'>,
     png?: { cache: ArtworkCache<ArtworkImage>; resolver: ArtworkResolver; colors: Readonly<ColorPalette>; transparent: boolean },
   ) => number>(() => 0);
-  const imageSnapshot = useRef<{ bounds: Bounds; count: number; render: typeof sceneRef.current } | null>(null);
+  const imageSnapshot = useRef<{ bounds: Bounds; centerReserve?: CenterReserve; count: number; render: typeof sceneRef.current } | null>(null);
   const artworkResolverRef = useRef(new ArtworkResolver());
   const cacheRef = useRef<ArtworkCache<ArtworkImage> | null>(null), hitBoxesRef = useRef<HitBox[]>([]);
   const hoveredCodeRef = useRef<string | null>(null), focusLabelRef = useRef<string | null>(null);
@@ -239,7 +239,7 @@ export const ClusterCanvas = forwardRef<TreeCanvasHandle, ClusterCanvasProps>(fu
     if(canvasRef.current){canvasRef.current.dataset.centerCount=String(displayed.length);canvasRef.current.dataset.centerCountBox=JSON.stringify(countBox||null);canvasRef.current.dataset.centerCountFontPx=String(countFont);canvasRef.current.dataset.centerReserve=JSON.stringify(countReserve||null);}
     return plans.length;
   };
-  imageSnapshot.current = packed ? { bounds: layout.bounds, count: displayed.length, render: sceneRef.current } : null;
+  imageSnapshot.current = packed ? { bounds: layout.bounds, centerReserve: layout.centerReserve, count: displayed.length, render: sceneRef.current } : null;
   drawRef.current = () => {
     const canvas = canvasRef.current, ctx = canvas?.getContext('2d'); if (!canvas || !ctx) return; const ratio = Math.min(2, window.devicePixelRatio || 1), current = sizeRef.current;
     if (canvas.width !== Math.round(current.width * ratio) || canvas.height !== Math.round(current.height * ratio)) { canvas.width = Math.round(current.width * ratio); canvas.height = Math.round(current.height * ratio); }
@@ -295,7 +295,7 @@ export const ClusterCanvas = forwardRef<TreeCanvasHandle, ClusterCanvasProps>(fu
       return {
         speciesCount: captured.count,
         supportsPortraitsOnly: false,
-        bounds: () => captured.bounds,
+        layout: () => ({ bounds: captured.bounds, centerReserve: captured.centerReserve }),
         paint(ctx: CanvasRenderingContext2D, plan: ImageExportPlan, settings: ImageExportSettings, colors: Readonly<ColorPalette>) {
           captured.render(ctx, plan.viewport, plan.transform, { cache, resolver, colors, transparent: settings.transparent });
         },

@@ -45,7 +45,7 @@ describe('tree PNG framing', () => {
     };
     const canvas = { width: 0, height: 0, getContext: () => context } as unknown as HTMLCanvasElement;
     const scene: ImageExportScene = {
-      speciesCount: 56, supportsPortraitsOnly: true, bounds: () => radialStickerBounds([]),
+      speciesCount: 56, supportsPortraitsOnly: true, layout: () => ({ bounds: radialStickerBounds([]) }),
       paint() {}, settleArtwork: async () => {}, dispose() {},
     };
     paintImageExport(canvas, scene, { ...defaultImageSettings, title: ' Reese’s Collection ', count: 'large', transparent: true });
@@ -54,5 +54,47 @@ describe('tree PNG framing', () => {
     paintImageExport(canvas, scene, { ...defaultImageSettings, title: 'Reese’s Collection', count: 'hidden' });
     expect(text.at(-1)).toBe('Reese’s Collection');
     expect(fills).toEqual([[0, 1800, 1800, 80]]);
+  });
+
+  it('fits a custom title and count inside the scene’s reserved opening and uses the whole canvas', () => {
+    const bounds = { minX: -2, maxX: 7, minY: -4, maxY: 3, width: 9, height: 7 };
+    const reserve = { x: 0, y: 0, width: 1.8, height: 1.1 };
+    const labels: { text: string; x: number; y: number; maxWidth: number; width: number }[] = [];
+    const context = {
+      font: '',
+      clearRect() {},
+      fillRect() { throw new Error('Centered exports have no footer'); },
+      measureText(text: string) { return { width: text.length * Number.parseFloat(this.font.split(' ')[1]) * 0.5 }; },
+      fillText(text: string, x: number, y: number, maxWidth: number) {
+        labels.push({ text, x, y, maxWidth, width: this.measureText(text).width });
+      },
+    };
+    const canvas = { width: 0, height: 0, getContext: () => context } as unknown as HTMLCanvasElement;
+    const scene: ImageExportScene = {
+      speciesCount: 56, supportsPortraitsOnly: true,
+      layout: arrangement => ({ bounds, centerReserve: arrangement === 'center-label' ? reserve : undefined }),
+      paint(_ctx, plan) { expect(plan.viewport).toEqual({ width: plan.width, height: plan.height }); },
+      settleArtwork: async () => {}, dispose() {},
+    };
+    const settings = { ...defaultImageSettings, arrangement: 'center-label', preset: 'story', orientation: 'landscape' } as const;
+    const title = 'A long title for my bird collection';
+    paintImageExport(canvas, scene, { ...settings, title, count: 'large', transparent: true });
+    const { transform } = planTreePng(bounds, settings, reserve);
+    expect(labels.map(label => label.text)).toEqual([title, '56 species']);
+    expect(labels[0].y).toBeLessThan(transform.y);
+    expect(labels[1].y).toBeGreaterThan(transform.y);
+    for (const label of labels) {
+      expect(label.x).toBeCloseTo(transform.x);
+      expect(label.x).not.toBeCloseTo(canvas.width / 2);
+      expect(Math.abs(label.y - transform.y)).toBeLessThan(reserve.height * transform.k / 2);
+      expect(label.width).toBeLessThanOrEqual(label.maxWidth + 0.001);
+      expect(label.maxWidth).toBeLessThan(reserve.width * transform.k);
+    }
+    labels.length = 0;
+    paintImageExport(canvas, scene, { ...settings, title: '', count: 'inline' });
+    expect(labels).toEqual([expect.objectContaining({ text: '56 species', y: transform.y })]);
+    labels.length = 0;
+    paintImageExport(canvas, scene, { ...settings, title: ' ', count: 'hidden' });
+    expect(labels).toEqual([]);
   });
 });

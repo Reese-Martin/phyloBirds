@@ -68,6 +68,7 @@ interface SceneOptions {
   colors?: Readonly<ColorPalette>;
   transparentBackground?: boolean;
   showCenterCount?: boolean;
+  centerLabel?: AnnotationRect;
   growth?: { revealedCodes: ReadonlySet<string>; newCodes: ReadonlySet<string>; newTipIds: ReadonlySet<number>; progress: number; newPath: Path2D; branchPlan: BranchGrowthPlan };
 }
 
@@ -141,6 +142,7 @@ export function drawTreeScene(ctx: CanvasRenderingContext2D, options: SceneOptio
   const centerCountBox={x:tx-centerHalf,y:ty-centerHalf,width:centerHalf*2,height:centerHalf*2};
   const showCenterCount = !showTree && options.showCenterCount !== false;
   if (showCenterCount) occupied.push(centerCountBox);
+  if (options.centerLabel) occupied.push(options.centerLabel);
   const activePlans = radialPlans.filter(p => p.point.code === selectedCode || p.point.code === options.hoveredCode);
   const requests: ArtworkRequest[] = (growth?allPlans:radialPlans).flatMap(plan => {
     const shown=!growth||growth.revealedCodes.has(plan.point.code);
